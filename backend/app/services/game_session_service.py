@@ -24,6 +24,7 @@ from app.engine.build import (
     GAMEPLAY_RULES_VERSION,
 )
 from app.engine.deck_manager import initialize_tactics_state
+from app.engine.lineup_builder import build_batting_lineup
 from app.repositories import (
     find_cards_by_team,
     find_inventory_entry,
@@ -38,6 +39,24 @@ logger = logging.getLogger(__name__)
 
 # Mazos de tacticas predeterminados por defecto
 DEFAULT_TACTICS_DECK = ["t1", "t2", "t3", "t4", "t1"]
+
+# El catálogo V1 vigente todavía contiene pitchers como ``P``. Los roles
+# específicos publicados por el ETL se prefieren sin romper esas cartas.
+_STARTER_POSITION_PRIORITY = {
+    "SP": 0, "P": 1, "TWP": 2, "RP": 3, "SU": 3, "CP": 3, "CL": 3,
+}
+_BULLPEN_POSITION_PRIORITY = {
+    "RP": 0, "SU": 0, "CP": 0, "CL": 0, "P": 1, "TWP": 2, "SP": 3,
+}
+
+
+def _sorted_cpu_pitchers(cards, *, bullpen: bool = False):
+    """Ordena pitchers CPU por rol operativo y luego por calidad estable."""
+    priority = _BULLPEN_POSITION_PRIORITY if bullpen else _STARTER_POSITION_PRIORITY
+    return sorted(
+        cards,
+        key=lambda card: (priority.get(card.position, 99), -card.overall, card.id),
+    )
 
 
 def _validate_human_roster(
@@ -234,9 +253,8 @@ class GameSessionService:
             )
 
         # La regla "es pitcher" vive en PlayerCardModel.is_pitcher / core.PITCHER_POSITIONS
-        pitchers = sorted(
+        pitchers = _sorted_cpu_pitchers(
             (card for card in cpu_cards if card.is_pitcher),
-            key=lambda card: (-card.overall, card.id),
         )
         batters = sorted(
             (card for card in cpu_cards if card.is_batter),
@@ -252,23 +270,40 @@ class GameSessionService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="El equipo CPU seleccionado no tiene lanzadores disponibles",
             )
-        cpu_bullpen = [pitcher.id for pitcher in pitchers[1:]]
+        cpu_lineup = build_batting_lineup(batters)
+        if cpu_lineup is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "El equipo CPU seleccionado no puede formar un lineup válido "
+                    "con C, 1B, 2B, 3B, SS, LF, CF, RF y DH"
+                ),
+            )
+
+        cpu_starter = pitchers[0]
+        cpu_bullpen = [
+            pitcher.id
+            for pitcher in _sorted_cpu_pitchers(
+                (pitcher for pitcher in pitchers if pitcher.id != cpu_starter.id),
+                bullpen=True,
+            )
+        ]
 
         # Asignar cartas CPU según su posición
         if human_is_home:
             # CPU es visitante (away)
-            if not away_pitcher_id and pitchers:
-                away_pitcher_id = pitchers[0].id
-            if (not away_lineup_ids or len(away_lineup_ids) < 9) and batters:
-                away_lineup_ids = [c.id for c in batters[:9]]
+            if not away_pitcher_id:
+                away_pitcher_id = cpu_starter.id
+            if not away_lineup_ids or len(away_lineup_ids) < 9:
+                away_lineup_ids = cpu_lineup
             home_bullpen = human_bullpen
             away_bullpen = cpu_bullpen
         else:
             # CPU es local (home)
-            if not home_pitcher_id and pitchers:
-                home_pitcher_id = pitchers[0].id
-            if (not home_lineup_ids or len(home_lineup_ids) < 9) and batters:
-                home_lineup_ids = [c.id for c in batters[:9]]
+            if not home_pitcher_id:
+                home_pitcher_id = cpu_starter.id
+            if not home_lineup_ids or len(home_lineup_ids) < 9:
+                home_lineup_ids = cpu_lineup
             home_bullpen = cpu_bullpen
             away_bullpen = human_bullpen
 

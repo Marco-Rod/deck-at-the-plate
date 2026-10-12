@@ -161,6 +161,16 @@ class PlayerCardModel(Base):
         """Determina si la carta puede batear en el juego."""
         return self.position not in PITCHER_POSITIONS or self.is_two_way
 
+    @property
+    def team_abbreviation(self) -> str | None:
+        """Abreviatura pública para presentar la franquicia sin exponer su UUID."""
+        return self.team.abbreviation if self.team is not None else None
+
+    @property
+    def team_name(self) -> str | None:
+        """Nombre público de la franquicia de la carta."""
+        return self.team.name if self.team is not None else None
+
     def get_pitch_stats(self, pitch_type_name: str) -> dict | None:
         """
         Retorna las estadísticas individuales de un picheo específico del repertorio.

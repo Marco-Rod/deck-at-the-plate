@@ -15,9 +15,14 @@ class TeamBaseSchema(BaseModel):
 
 class PitchAttributeSchema(BaseModel):
     pitch_type: str = Field(..., example="4-SEAM")
-    velocity: int = Field(..., ge=50, le=102)
-    control: int = Field(..., ge=1, le=99)
-    movement: int = Field(..., ge=1, le=99)
+    # El repertorio V1 identifica los pitcheos reales y su uso, pero todavía
+    # no calcula atributos por pitcheo. Los atributos globales de la carta
+    # siguen siendo la fuente de verdad del motor hasta que exista esa
+    # política. Mantenerlos opcionales permite servir tanto cartas legacy
+    # (con atributos específicos) como cartas generadas por el ETL V1.
+    velocity: Optional[int] = Field(default=None, ge=50, le=102)
+    control: Optional[int] = Field(default=None, ge=1, le=99)
+    movement: Optional[int] = Field(default=None, ge=1, le=99)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -25,6 +30,8 @@ class PitchAttributeSchema(BaseModel):
 class PlayerCardSchema(BaseModel):
     id: str
     team_id: Optional[str] = None
+    team_abbreviation: Optional[str] = None
+    team_name: Optional[str] = None
     name: str
     number: str
     position: str

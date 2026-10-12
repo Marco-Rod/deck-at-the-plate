@@ -24,6 +24,10 @@ REQUIRED_POSITIONS: Collection[str] = ["C", "1B", "2B", "3B", "SS", "LF", "CF", 
 FAVORITE_TEAM_CARDS = 7
 OTHER_TEAMS_CARDS = 6
 TOTAL_CARDS = FAVORITE_TEAM_CARDS + OTHER_TEAMS_CARDS
+INITIAL_POSITION_PLAYERS = 10
+INITIAL_PITCHERS = TOTAL_CARDS - INITIAL_POSITION_PLAYERS
+STARTER_POSITIONS = frozenset({"SP"})
+RELIEVER_POSITIONS = frozenset({"RP", "SU", "CP", "CL"})
 
 # Orden de rareza (de mayor a menor)
 TIER_PRIORITY: Sequence[str] = ["DIAMOND", "GOLD", "SILVER", "BRONZE", "COMMON"]
@@ -60,6 +64,101 @@ def _get_missing_positions(selected_cards: Sequence, required_positions=REQUIRED
     return [pos for pos in required_positions if covered[pos] == 0]
 
 
+def _role_candidates(cards: Sequence, *, role: str, excluded_ids: set[str]) -> list:
+    """Candidatos para SP/RP; ``P`` mantiene compatibilidad con catálogos previos."""
+    specific_positions = STARTER_POSITIONS if role == "SP" else RELIEVER_POSITIONS
+    specific = [
+        card for card in cards
+        if card.id not in excluded_ids and card.position in specific_positions
+    ]
+    if specific:
+        return specific
+    return [
+        card for card in cards
+        if card.id not in excluded_ids and card.position == "P"
+    ]
+
+
+def _pick_staff_card(cards: Sequence, selected: Sequence, *, role: str, excluded_ids: set[str], rng) -> object | None:
+    """Prefiere conservar una carta ya seleccionada antes de sustituirla."""
+    selected_candidates = _role_candidates(selected, role=role, excluded_ids=excluded_ids)
+    if selected_candidates:
+        return rng.choice(selected_candidates)
+    candidates = _role_candidates(cards, role=role, excluded_ids=excluded_ids)
+    return rng.choice(candidates) if candidates else None
+
+
+def _replace_card(selected: list, outgoing: object, incoming: object) -> None:
+    selected[selected.index(outgoing)] = incoming
+
+
+def _rebalance_playable_roster(selected: list, team_cards: Sequence, other_team_cards: Sequence, rng) -> list:
+    """Deja 10 jugadores de posición, 1 SP y 2 RP sin perder cobertura.
+
+    La selección base ya resuelve rareza, franquicia favorita y posiciones de
+    campo. Este paso final sólo compone un roster jugable y conserva, cuando
+    es posible, la procedencia 7/6 reemplazando dentro del mismo pool.
+    """
+    all_cards = [*team_cards, *other_team_cards]
+    selected_ids = {card.id for card in selected}
+    staff = []
+    for role in ("SP", "RP", "RP"):
+        card = _pick_staff_card(all_cards, selected, role=role, excluded_ids={c.id for c in staff}, rng=rng)
+        if card is None:
+            return selected
+        staff.append(card)
+    staff_ids = {card.id for card in staff}
+
+    # Introducir los tres miembros del staff respetando posiciones de campo y,
+    # preferentemente, la misma procedencia de franquicia.
+    for card in staff:
+        if card.id in selected_ids:
+            continue
+        victims = [
+            current for current in reversed(selected)
+            if current.id not in staff_ids
+            and _is_sacrificable(current, selected)
+            and current.team_id == card.team_id
+        ]
+        if not victims:
+            victims = [
+                current for current in reversed(selected)
+                if current.id not in staff_ids and _is_sacrificable(current, selected)
+            ]
+        if not victims:
+            return selected
+        victim = victims[0]
+        _replace_card(selected, victim, card)
+        selected_ids.remove(victim.id)
+        selected_ids.add(card.id)
+
+    # Eliminar pitchers extra y convertirlos en jugadores de posición. Al
+    # preservar la cobertura defensiva se obtiene automáticamente DH + banca.
+    while sum(1 for card in selected if _is_pitcher(card)) > INITIAL_PITCHERS:
+        pitcher = next(
+            (card for card in reversed(selected) if _is_pitcher(card) and card.id not in staff_ids),
+            None,
+        )
+        if pitcher is None:
+            return selected
+        fielders = [
+            card for card in all_cards
+            if card.id not in selected_ids
+            and not _is_pitcher(card)
+            and card.team_id == pitcher.team_id
+        ]
+        if not fielders:
+            fielders = [card for card in all_cards if card.id not in selected_ids and not _is_pitcher(card)]
+        if not fielders:
+            return selected
+        replacement = rng.choice(fielders)
+        _replace_card(selected, pitcher, replacement)
+        selected_ids.remove(pitcher.id)
+        selected_ids.add(replacement.id)
+
+    return selected
+
+
 def select_starter_cards(
     team_cards: Sequence,
     other_team_cards: Sequence,
@@ -76,7 +175,8 @@ def select_starter_cards(
          slots restantes con COMMON sin posición.
       3. Fallback: si tras elegir no hubiera ningún lanzador, reemplaza una
          carta no esencial por un lanzador disponible.
-      4. Devuelve la selección barajada.
+      4. Rebalancea a 10 jugadores de posición, 1 SP y 2 RP.
+      5. Devuelve la selección barajada.
 
     Args:
         team_cards: Cartas del equipo favorito del usuario.
@@ -246,6 +346,8 @@ def select_starter_cards(
             if _is_pitcher(replacement):
                 pitcher_count += 1
             break
+
+    selected = _rebalance_playable_roster(selected, team_cards, other_team_cards, rng)
 
     # ── 3. Barajar y retornar ──────────────────────────────────────────
     rng.shuffle(selected)

@@ -56,8 +56,15 @@ from app.engine.bullpen import (
 )
 from app.engine.steal_actions import steal_attempt
 from app.engine.tactical_actions import activate_tactic
-from app.repositories import get_card_by_id, get_game_by_id, get_tactic_card_by_id
+from app.repositories import (
+    get_card_by_id,
+    get_game_by_id,
+    get_tactic_card_by_id,
+    record_game_event,
+)
 from app.services.card_presenter import build_pitcher_payload
+from app.core.enums import Event
+from app.engine.build import ENGINE_BUILD
 
 router = APIRouter(prefix="/api/v1/games", tags=["Motor de Jugabilidad 1v1"])
 
@@ -676,8 +683,50 @@ async def steal_base(
     pitcher_card = get_card_by_id(db, active_pitcher_id)
     pitcher_attrs = map_card_to_pitcher_attrs(pitcher_card) if pitcher_card else {"velocidad": 75, "control": 70, "movimiento": 70, "stuff": STUFF_BASELINE}
 
+    # P5 (Paso 7): contexto del intento ANTES de mutar. Un out por robo con
+    # tres outs cambia la media entrada (end_half_inning) y resetea outs; estos
+    # valores congelan el inning/media/outs reales del intento para la telemetría.
+    runners_before = state.get("runners", {})
+    from_base = "1b" if payload.target_base == "2b" else "2b"
+    runner_id = runners_before.get(from_base)
+    inning_at_attempt = game.current_inning
+    is_top_at_attempt = game.is_top_inning
+    outs_at_attempt = game.outs
+
     # Lógica de dominio (incluye cambio de media entrada) en el engine
     success, description = steal_attempt(game, state, payload.target_base, pitcher_attrs)
+
+    # P5 (Paso 7): telemetría del evento NO-PA en el event stream. Un robo no es
+    # un plate appearance: sin plate_appearance_id, runs_scored=0 y el box score
+    # lo excluye de at_bats (registry _NON_PA_EVENT_TYPES). Comparte el contador
+    # global de secuencia con los PAs para mantener la contigüedad del stream.
+    # Sólo es un intento real si hay corredor, la base es válida y hay pitcher
+    # activo: los demás casos son respuesta del dominio sin jugada.
+    if (
+        runner_id
+        and active_pitcher_id
+        and payload.target_base in ("2b", "3b")
+    ):
+        event_sequence = state.get("event_sequence", 0) + 1
+        state["event_sequence"] = event_sequence
+        record_game_event(
+            db=db,
+            game_id=game_id,
+            event_type=Event.STOLEN_BASE if success else Event.CAUGHT_STEALING,
+            inning=inning_at_attempt,
+            is_top_inning=is_top_at_attempt,
+            batter_id=runner_id,
+            pitcher_id=active_pitcher_id,
+            balls=0,
+            strikes=0,
+            outs=(outs_at_attempt + 1) if not success else outs_at_attempt,
+            runners_on_base=state.get("runners", {}),
+            runs_scored=0,
+            rbi=0,
+            plate_appearance_id=None,
+            engine_version=ENGINE_BUILD,
+            sequence_no=event_sequence,
+        )
 
     game.state_data = state
 

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
+import { cardFranchiseLabel, isPitcherCard } from '@/shared/lib/playerPositions'
 
 const RARITY_LABEL: Record<string, string> = {
   COMMON: 'COMÚN',
@@ -27,7 +28,7 @@ interface Props {
 export function PlayerCardShowcase({ card, selected = false, onSelect, size = 'md' }: Props) {
   const { t } = useTranslation()
   const rarity = card.rarity?.toUpperCase() ?? 'COMMON'
-  const isPitcher = card.position === 'SP' || card.position === 'RP' || card.position === 'CP'
+  const isPitcher = isPitcherCard(card)
   const glow = `card-glow ${RARITY_GLOW[rarity] ?? 'card-glow-common'}`
   const ring = onSelect
     ? `cursor-pointer transition-transform ${selected ? 'scale-[1.03]' : 'hover:scale-[1.02]'}`
@@ -64,7 +65,7 @@ export function PlayerCardShowcase({ card, selected = false, onSelect, size = 'm
               {card.name}
             </span>
             <span className={`mt-0.5 font-vintage ${metaCls} uppercase tracking-widest text-koshien-cream/70`}>
-              {card.team_id ?? '—'} • {card.position} • #{card.number}
+              {cardFranchiseLabel(card)} • {card.position} • #{card.number}
             </span>
           </div>
           <div className="flex flex-col items-center rounded-lg border border-koshien-border bg-koshien-green/50 px-1 py-0.5">

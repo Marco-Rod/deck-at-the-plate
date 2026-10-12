@@ -14,6 +14,8 @@ from app.engine.starter_pack import (
     FAVORITE_TEAM_CARDS,
     OTHER_TEAMS_CARDS,
     REQUIRED_POSITIONS,
+    INITIAL_POSITION_PLAYERS,
+    INITIAL_PITCHERS,
     TIER_PRIORITY,
     select_starter_cards,
 )
@@ -122,6 +124,21 @@ def test_at_least_one_pitcher():
     for _ in range(100):
         result = select_starter_cards(make_team_cards(), make_other_team_cards())
         assert any(_is_pitcher(c) for c in result)
+
+
+def test_starter_pack_has_playable_staff_and_a_bench_batter():
+    """13 cartas = 10 de posición (DH + banca), 1 SP y 2 relevistas."""
+    for seed in range(50):
+        result = select_starter_cards(
+            make_team_cards(), make_other_team_cards(), rng=random.Random(seed)
+        )
+        pitchers = [card for card in result if _is_pitcher(card)]
+        position_players = [card for card in result if not _is_pitcher(card)]
+
+        assert len(pitchers) == INITIAL_PITCHERS == 3
+        assert len(position_players) == INITIAL_POSITION_PLAYERS == 10
+        assert any(card.position == "SP" for card in pitchers)
+        assert sum(card.position == "RP" for card in pitchers) >= 2
 
 
 def test_max_two_sp_from_favorite_team():

@@ -419,6 +419,28 @@ def test_publica_atributos_desde_card_rating_profile(db):
     assert card.rarity == CardRarity.COMMON
 
 
+def test_publica_dorsal_desde_el_snapshot_de_roster(db):
+    _team, player, player_season, edition = _publication_context(db)
+    roster_member = db.query(SourceTeamRosterMember).filter_by(player_id=player.id).one()
+    roster_member.jersey_number = "47"
+    ratings = _batter_ratings(db, player)
+    _generation_profile(db, player_season, ratings)
+    generate_card_rating_profile(
+        db, source_player_ratings_id=ratings.id, card_edition_id=edition.id
+    )
+    db.commit()
+
+    publish_card_catalog(
+        db,
+        season=2026,
+        card_edition_id=edition.id,
+        rating_model_version="ratings-2.0",
+        data_end_date=END,
+    )
+
+    assert db.query(PlayerCardModel).one().number == "47"
+
+
 def test_publicacion_es_idempotente_con_rating_profile(db):
     _team, player, player_season, edition = _publication_context(db)
     ratings = _batter_ratings(db, player)

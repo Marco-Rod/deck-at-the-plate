@@ -7,6 +7,7 @@ import uuid
 import pytest
 
 from app.engine.game_rules import MIN_PITCHES_TO_CHANGE
+from app.models import GameEventLog
 
 
 def _pitch(client, game_id, headers, **kwargs):
@@ -373,6 +374,66 @@ def test_steal_ajena_403(client, game_factory, register_user):
         headers={"Authorization": f"Bearer {outsider['token']}"},
     )
     assert resp.status_code == 403
+
+
+def test_steal_registra_evento_no_pa_en_el_stream(
+    client, game_factory, mutate_game, seed_session
+):
+    # P5 (Paso 7): el robo entra a GameEventLog como evento NO-PA: sin PA id,
+    # sequence_no del contador global compartido con los PAs, runs_scored=0.
+    ctx = game_factory()
+    lineup = ctx["roster"]["lineup"]
+    mutate_game(
+        ctx["game_id"],
+        state={"runners": {"1b": lineup[1], "2b": None, "3b": None}},
+    )
+    resp = client.post(
+        f"/api/v1/games/{ctx['game_id']}/steal",
+        json={"target_base": "2b"},
+        headers=ctx["headers"],
+    )
+    assert resp.status_code == 200
+    result = resp.json()
+
+    seed_session.expire_all()
+    events = (
+        seed_session.query(GameEventLog)
+        .filter(GameEventLog.game_id == ctx["game_id"])
+        .all()
+    )
+    assert len(events) == 1
+    ev = events[0]
+    assert ev.event_type in ("STOLEN_BASE", "CAUGHT_STEALING")
+    assert ev.plate_appearance_id is None
+    assert ev.sequence_no == 1  # comparte el contador global con los PAs
+    assert ev.batter_id == lineup[1]  # el "actor" es el corredor
+    assert ev.runs_scored == 0
+    assert ev.rbi == 0
+    assert ev.engine_version
+
+    if result["success"]:
+        assert ev.event_type == "STOLEN_BASE"
+        assert ev.outs == 0
+    else:
+        assert ev.event_type == "CAUGHT_STEALING"
+        assert ev.outs == 1  # out por robo (no era el tercer out)
+
+
+def test_steal_sin_corredor_no_escribe_evento(client, game_factory, seed_session):
+    ctx = game_factory()
+    resp = client.post(
+        f"/api/v1/games/{ctx['game_id']}/steal",
+        json={"target_base": "2b"},
+        headers=ctx["headers"],
+    )
+    assert resp.status_code == 200
+    seed_session.expire_all()
+    count = (
+        seed_session.query(GameEventLog)
+        .filter(GameEventLog.game_id == ctx["game_id"])
+        .count()
+    )
+    assert count == 0
 
 
 # ---------------------------------------------------------- change pitcher ---

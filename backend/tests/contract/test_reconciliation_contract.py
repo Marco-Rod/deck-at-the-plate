@@ -92,3 +92,44 @@ def test_el_verificador_detecta_una_divergencia_inyectada(
     game = _load_game(seed_session, gid)
     codes = {i.code for i in reconcile_game_from_db(seed_session, game)}
     assert "runs.home_state_vs_stream" in codes
+
+
+def test_robo_entra_al_stream_y_reconcilia(
+    client, game_factory, mutate_game, seed_session
+):
+    # P5 (Paso 7): un evento NO-PA (robo) se inserta entre PAs, consume su
+    # sequence_no del contador global y el stream sigue reconciliando.
+    ctx = game_factory()
+    gid = ctx["game_id"]
+    mutate_game(gid, columns={"is_top_inning": False}, state=_bottom_state(ctx))
+    _play_a_few_plate_appearances(client, ctx, seed_session)
+
+    # Forzar un corredor realizable para el robo (la mutación mergea el state).
+    mutate_game(
+        gid,
+        state={
+            "runners": {
+                "1b": ctx["roster"]["lineup"][1], "2b": None, "3b": None,
+            }
+        },
+    )
+    resp = client.post(
+        f"/api/v1/games/{gid}/steal",
+        json={"target_base": "2b"},
+        headers=ctx["headers"],
+    )
+    assert resp.status_code == 200
+
+    events = (
+        seed_session.query(GameEventLog)
+        .filter(GameEventLog.game_id == gid)
+        .order_by(GameEventLog.sequence_no)
+        .all()
+    )
+    sequences = [e.sequence_no for e in events]
+    assert sequences == list(range(1, len(sequences) + 1))
+    assert any(e.plate_appearance_id is None for e in events)
+
+    game = _load_game(seed_session, gid)
+    issues = reconcile_game_from_db(seed_session, game)
+    assert issues == [], [str(i) for i in issues]

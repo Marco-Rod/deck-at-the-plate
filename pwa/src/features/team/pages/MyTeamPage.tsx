@@ -7,6 +7,7 @@ import { useRosterStore, selectInventory, selectLineup } from '@/features/team/r
 import { bestCardFor } from '@/features/team/lib/cardHelpers'
 import { Button, Spinner } from '@/shared/ui'
 import type { PlayerCard } from '@/shared/api/types'
+import { isPitcherCard } from '@/shared/lib/playerPositions'
 
 const RARITY_BORDER: Record<string, string> = {
   COMMON: 'border-slate-400',
@@ -354,10 +355,6 @@ function DiamondField() {
       <polygon points="200,352 193,345 193,340 207,340 207,345" fill="#C5A059" />
     </svg>
   )
-}
-
-function isPitcherCard(card: PlayerCard): boolean {
-  return card.position === 'SP' || card.position === 'RP' || card.position === 'CP'
 }
 
 function CandidateRow({

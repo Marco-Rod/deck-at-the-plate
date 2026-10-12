@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
+import { cardFranchiseLabel, isPitcherCard } from '@/shared/lib/playerPositions'
 
 const RARITY_LABEL: Record<string, string> = {
   COMMON: 'COMÚN',
@@ -12,7 +13,7 @@ const RARITY_LABEL: Record<string, string> = {
 export function PlayerCardFront({ card }: { card: PlayerCardData }) {
   const { t } = useTranslation()
   const rarity = (card.rarity?.toUpperCase() ?? 'COMMON') as string
-  const isPitcher = card.position === 'SP' || card.position === 'RP' || card.position === 'CP'
+  const isPitcher = isPitcherCard(card)
   const isTwoWay = Boolean(card.is_two_way)
   const showPitch = isPitcher || isTwoWay
 
@@ -24,7 +25,7 @@ export function PlayerCardFront({ card }: { card: PlayerCardData }) {
             {card.name}
           </span>
           <span className="mt-0.5 block font-vintage text-[9px] uppercase tracking-widest text-koshien-cream/70">
-            {card.team_id ?? '—'} · {card.position} · #{card.number}
+            {cardFranchiseLabel(card)} · {card.position} · #{card.number}
           </span>
         </div>
         <div className="card-ovr-badge">

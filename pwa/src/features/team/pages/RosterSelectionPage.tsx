@@ -11,6 +11,7 @@ import { Button, Spinner } from '@/shared/ui'
 import { OnlineRequiredHint } from '@/offline/OnlineRequiredHint'
 import { useOnlineStatus } from '@/offline/useOnlineStatus'
 import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
+import { cardFranchiseLabel, isPitcherCard } from '@/shared/lib/playerPositions'
 
 const BATTING_SPOTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 
@@ -37,7 +38,7 @@ export function RosterSelectionPage() {
   const batters = useMemo(
     () =>
       (inventory ?? [])
-        .filter((i) => i.card.position !== 'SP' && i.card.position !== 'RP')
+        .filter((i) => !isPitcherCard(i.card))
         .sort((a, b) => b.card.overall - a.card.overall),
     [inventory],
   )
@@ -45,7 +46,7 @@ export function RosterSelectionPage() {
   const pitchers = useMemo(
     () =>
       (inventory ?? [])
-        .filter((i) => i.card.position === 'SP' || i.card.position === 'RP')
+        .filter((i) => isPitcherCard(i.card))
         .sort((a, b) => b.card.overall - a.card.overall),
     [inventory],
   )
@@ -253,7 +254,7 @@ export function RosterSelectionPage() {
                       {item.card.name}
                     </div>
                     <div className="font-vintage text-xs text-koshien-cream/60">
-                      {item.card.team_id} • {item.card.position} • #{item.card.number}
+                      {cardFranchiseLabel(item.card)} • {item.card.position} • #{item.card.number}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">

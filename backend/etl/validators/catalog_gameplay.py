@@ -13,6 +13,7 @@ from typing import Iterable, Sequence
 
 from app.core.enums import PITCHER_POSITIONS
 from app.core.enums import PitchType
+from app.engine.lineup_builder import FIELD_SLOT_ORDER
 from app.engine.starter_pack import REQUIRED_POSITIONS, TOTAL_CARDS, select_starter_cards
 
 
@@ -54,10 +55,21 @@ def validate_cpu_roster_coverage(
         team_cards = by_team[team_id]
         batters = sum(1 for card in team_cards if _is_batter(card))
         pitchers = sum(1 for card in team_cards if _is_pitcher(card))
-        if batters < minimum_batters or pitchers < minimum_pitchers:
+        covered_positions = {
+            getattr(card, "position", None)
+            for card in team_cards
+            if _is_batter(card)
+        }
+        missing_positions = sorted(set(FIELD_SLOT_ORDER) - covered_positions)
+        if (
+            batters < minimum_batters
+            or pitchers < minimum_pitchers
+            or missing_positions
+        ):
             missing.append(
                 f"{team_id}: bateadores={batters}/{minimum_batters}, "
-                f"pitchers={pitchers}/{minimum_pitchers}"
+                f"pitchers={pitchers}/{minimum_pitchers}, "
+                f"posiciones faltantes={','.join(missing_positions) or 'ninguna'}"
             )
     detail.append(f"rosters incompletos={len(missing)}")
     detail.extend(missing)

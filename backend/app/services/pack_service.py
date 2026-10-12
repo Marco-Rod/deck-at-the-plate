@@ -121,7 +121,7 @@ class PackService:
         Returns:
             Lista de 13 cartas asignadas al usuario
         """
-        team_id = team_id.upper()
+        team_ref = team_id.strip()
 
         # ── PASO 1: Obtener usuario y validar ─────────────────────────────
         user = get_user_by_id(db, user_id)
@@ -129,9 +129,11 @@ class PackService:
             raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
         # Resolver abreviatura pública → UUID de la franquicia GAME.
-        resolved_team_id = resolve_team_to_uuid(db, team_id)
+        resolved_team_id = resolve_team_to_uuid(db, team_ref)
         if resolved_team_id is None:
-            raise HTTPException(status_code=404, detail=f"Equipo no encontrado: {team_id}")
+            raise HTTPException(status_code=404, detail=f"Equipo no encontrado: {team_ref}")
+        # Desde este punto todas las consultas usan la identidad interna GAME.
+        team_id = resolved_team_id
 
         # Asignar favorite_team_id si no existe
         if not user.favorite_team_id:

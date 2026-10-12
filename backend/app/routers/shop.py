@@ -6,7 +6,7 @@ from app.schemas import StarterPackResponseSchema, OpenPackResponseSchema
 from app.database import get_db
 from app.services.pack_service import PackService
 from app.repositories import get_user_by_id, get_user_team
-from app.repositories.team_repository import get_team_by_id
+from app.repositories.team_repository import get_team_by_id, resolve_team_to_uuid
 from app.auth import get_current_user
 
 router = APIRouter(prefix="/api/v1/shop", tags=["Shop & Packs"])
@@ -41,25 +41,28 @@ def claim_starter_pack(
 
     user_team = get_user_team(db, user_id)
 
-    # Si no ha creado un club, requerimos que cree su franquicia primero
+    # Si no ha creado una franquicia, requerimos que la funda primero.
     if not user_team:
-        logger.warning(f"[ERROR] Usuario {user_id} no tiene club creado")
-        raise HTTPException(status_code=400, detail="Debes fundar tu club antes de reclamar el sobre inicial")
+        logger.warning(f"[ERROR] Usuario {user_id} no tiene franquicia creada")
+        raise HTTPException(status_code=400, detail="Debes fundar tu franquicia antes de reclamar el sobre inicial")
 
-    # El sobre debe corresponder a la franquicia base del club del usuario.
+    # El sobre debe corresponder a la franquicia base elegida por el usuario.
     base_team = get_team_by_id(db, user_team.base_team_id) if user_team.base_team_id else None
     if not base_team:
         raise HTTPException(status_code=400, detail="Debes configurar una franquicia base antes de reclamar el sobre inicial")
-    if team_id.upper() != base_team.abbreviation.upper():
+    requested_team_id = resolve_team_to_uuid(db, team_id)
+    if requested_team_id != base_team.id:
         raise HTTPException(
             status_code=400,
             detail=f"El sobre debe corresponder a tu franquicia base ({base_team.abbreviation}).",
         )
 
-    logger.info(f"[VALIDATION] Usuario {user_id} tiene club creado con franquicia {base_team.abbreviation}")
+    logger.info(f"[VALIDATION] Usuario {user_id} tiene franquicia creada con base {base_team.abbreviation}")
 
     # Usar la nueva lógica de asignación inteligente
-    cards = PackService.assign_starter_pack(db, user_id=user_id, team_id=team_id)
+    cards = PackService.assign_starter_pack(
+        db, user_id=user_id, team_id=requested_team_id
+    )
 
     logger.info(f"[SUCCESS] Starter pack asignado: {len(cards)} cartas devueltas")
 

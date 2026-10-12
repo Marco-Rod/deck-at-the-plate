@@ -48,6 +48,21 @@ _PITCH_KEYS: dict[str, tuple[str, ...]] = {
     Event.WALK.value: ("walks",),
 }
 
+# Eventos que NO representan un plate appearance (P5, Paso 7): jugadas dentro
+# del event stream — robos/atrapado robando — que no constituyen un turno al
+# bate. La regla del AB es "cualquier evento no-WALK": aquí se afina para que
+# estos eventos no inflen at_bats del corredor. Open/Closed: agregar un evento
+# no-PA nuevo = añadir su entrada aquí.
+_NON_PA_EVENT_TYPES = frozenset({
+    Event.STOLEN_BASE.value,
+    Event.CAUGHT_STEALING.value,
+})
+
+
+def _is_at_bat_event(evt_key: str) -> bool:
+    """True si el evento cuenta como turno al bate (ni walk ni no-PA)."""
+    return evt_key != Event.WALK.value and evt_key not in _NON_PA_EVENT_TYPES
+
 
 def _event_key(event_type) -> str:
     """Normaliza un evento (str o miembro de Event) a la clave canónica del registro."""
@@ -190,8 +205,8 @@ def get_game_box_score(db, game_id: str) -> dict:
                 "walks": 0,
             }
 
-        # Contar at-bats (cualquier evento es un AB excepto walks)
-        if evt_key != Event.WALK.value:
+        # Contar at-bats (cualquier evento es un AB excepto walks y no-PA)
+        if _is_at_bat_event(evt_key):
             batters[event.batter_id]["at_bats"] += 1
 
         # Acumular buckets de bateo declarativamente (registry _BAT_KEYS_BOX)
@@ -261,7 +276,7 @@ def get_player_game_stats(db, game_id: str, player_id: str) -> dict:
         evt_key = _event_key(event.event_type)
 
         if event.batter_id == player_id:
-            if evt_key != Event.WALK.value:
+            if _is_at_bat_event(evt_key):
                 stats["batting"]["at_bats"] += 1
 
             # Acumular buckets de bateo declarativamente (registry _BAT_KEYS_PLAYER)

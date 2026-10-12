@@ -5,6 +5,8 @@ Centraliza las consultas de cartas usadas por el motor y los routers.
 """
 from typing import Iterable, Sequence
 
+from sqlalchemy.orm import joinedload
+
 from app.core.enums import PITCHER_POSITIONS
 from app.models import CardCatalog, PlayerCardModel, TacticCard
 from app.models.user_data import UserCardInventory
@@ -117,6 +119,7 @@ def find_inventory_with_cards(
     return (
         db.query(UserCardInventory, PlayerCardModel)
         .join(PlayerCardModel, PlayerCardModel.id == UserCardInventory.card_id)
+        .options(joinedload(PlayerCardModel.team))
         .filter(UserCardInventory.user_id == user_id)
         .all()
     )

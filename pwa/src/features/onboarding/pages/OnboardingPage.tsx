@@ -35,8 +35,6 @@ const RARITY_WEIGHTS: Record<string, number> = {
   COMMON: 0,
 }
 
-const FALLBACK_FRANCHISE = 'LAA'
-
 const DEFAULT_PRIMARY = '#C5A059'
 const DEFAULT_SECONDARY = '#1A3323'
 
@@ -78,7 +76,7 @@ export function OnboardingPage() {
   const [revealAll, setRevealAll] = useState(false)
 
   useEffect(() => {
-    if (step !== 'SELECT_FRANCHISE' || franchises.length > 0) return
+    if (franchises.length > 0) return
     let active = true
     const load = async () => {
       try {
@@ -113,6 +111,15 @@ export function OnboardingPage() {
       setError(t('onboarding.create.error_required'))
       return
     }
+    // El club se crea antes de que el usuario elija su franquicia favorita,
+    // pero el backend requiere una franquicia GAME válida desde el inicio.
+    // Usamos el UUID del primer equipo que el propio catálogo activo expone;
+    // nunca un código SOURCE/MLB fijo como el antiguo "LAA".
+    const temporaryFranchise = franchises[0]?.id
+    if (!temporaryFranchise) {
+      setError(t('onboarding.franchise.error_load'))
+      return
+    }
 
     setLoading(true)
     setError(null)
@@ -120,7 +127,7 @@ export function OnboardingPage() {
       const created: UserTeam = await createTeam({
         ...teamForm,
         short_name: teamForm.short_name.trim().toUpperCase(),
-        base_franchise: FALLBACK_FRANCHISE,
+        base_franchise: temporaryFranchise,
       })
       setTeam(created)
       setStep('SELECT_FRANCHISE')
@@ -129,7 +136,7 @@ export function OnboardingPage() {
         err instanceof ApiError
           ? err.message || t('onboarding.create.error_generic')
           : t('onboarding.create.error_generic')
-      setError(message.includes('ya tiene un club') ? t('onboarding.create.error_exists') : message)
+      setError(message.includes('franquicia registrada') ? t('onboarding.create.error_exists') : message)
     } finally {
       setLoading(false)
     }

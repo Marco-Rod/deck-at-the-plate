@@ -122,12 +122,12 @@ def create_user_team(
     db: Session = Depends(get_db),
     current_user_id: str = Depends(get_current_user),
 ):
-    """Crea el club personalizado para el usuario autenticado."""
+    """Crea la franquicia personalizada para el usuario autenticado."""
     _get_current_user_or_404(current_user_id, db)
 
     existing_team = repo_get_user_team(db, current_user_id)
     if existing_team:
-        raise HTTPException(status_code=400, detail="El usuario ya tiene un club registrado")
+        raise HTTPException(status_code=400, detail="El usuario ya tiene una franquicia registrada")
 
     # Validar que la franquicia elegida exista en la liga (equipo is_cpu=True).
     franchise = get_team_by_ref(db, payload.base_franchise)
@@ -158,10 +158,10 @@ def get_user_team(
     db: Session = Depends(get_db),
     current_user_id: str = Depends(get_current_user),
 ):
-    """Obtiene los datos del club personalizado del usuario autenticado."""
+    """Obtiene los datos de la franquicia personalizada del usuario autenticado."""
     team = repo_get_user_team(db, current_user_id)
     if not team:
-        raise HTTPException(status_code=404, detail="El usuario no ha fundado ningún club")
+        raise HTTPException(status_code=404, detail="El usuario no ha fundado ninguna franquicia")
     return team
 
 
@@ -172,7 +172,7 @@ def update_user_team_franchise(
     current_user_id: str = Depends(get_current_user),
 ):
     """
-    Fija o cambia la franquicia favorita (base_franchise) del club del usuario.
+    Fija o cambia la franquicia favorita (base_franchise) del usuario.
 
     Solo se permite elegir entre las franquicias de la liga disponibles
     (equipos is_cpu=True, es decir los 30 equipos MLB en el juego).
@@ -181,9 +181,11 @@ def update_user_team_franchise(
 
     team = repo_get_user_team(db, current_user_id)
     if not team:
-        raise HTTPException(status_code=404, detail="El usuario no ha fundado ningún club")
+        raise HTTPException(status_code=404, detail="El usuario no ha fundado ninguna franquicia")
 
-    franchise_id = payload.base_franchise.upper()
+    # Puede ser una abreviatura GAME o el UUID de la franquicia elegido en el
+    # carrusel. ``get_team_by_ref`` normaliza ambos formatos sin alterar UUIDs.
+    franchise_id = payload.base_franchise.strip()
 
     # Validar que la franquicia elegida exista en la liga (equipo is_cpu=True).
     franchise = get_team_by_ref(db, franchise_id)

@@ -4,6 +4,7 @@ Repositorio de equipos (Team)
 Centraliza las consultas a la tabla Team y sus cartas.
 """
 from typing import Sequence, TYPE_CHECKING
+from uuid import UUID
 
 from app.models import PlayerCardModel, Team
 
@@ -36,8 +37,13 @@ def resolve_team_to_uuid(db: "Session", team_ref: str | None) -> str | None:
     if not team_ref:
         return None
     ref = str(team_ref).strip()
-    if len(ref) == 36:
-        return ref
+    try:
+        # Un UUID puede llegar en mayúsculas desde la UI. PostgreSQL almacena
+        # estos IDs determinísticos como texto canónico en minúsculas, por lo
+        # que se debe normalizar antes de comparar.
+        return str(UUID(ref))
+    except ValueError:
+        pass
     team = db.query(Team).filter(Team.abbreviation == ref.upper()).first()
     return team.id if team else None
 

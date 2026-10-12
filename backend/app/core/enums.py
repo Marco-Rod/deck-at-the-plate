@@ -44,7 +44,18 @@ class Event(str, enum.Enum):
     DOUBLE_PLAY = "DOUBLE_PLAY"
     GAME_OVER = "GAME_OVER"
 
+    # Eventos NO-PA (Paso 7 / P5): jugadas fuera del plate appearance que
+    # entran al event stream. El box score las excluye del conteo de at_bats
+    # (ver _NON_PA_EVENT_TYPES en game_stats_repository).
+    STOLEN_BASE = "STOLEN_BASE"
+    CAUGHT_STEALING = "CAUGHT_STEALING"
+
     # --- Clasificaciones auxiliares ---
+
+    @property
+    def is_non_pa(self) -> bool:
+        """Eventos que NO son un plate appearance (robo/atrapado robando)."""
+        return self in (Event.STOLEN_BASE, Event.CAUGHT_STEALING)
 
     @property
     def is_hit(self) -> bool:

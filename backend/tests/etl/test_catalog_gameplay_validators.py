@@ -43,6 +43,20 @@ def test_cpu_roster_requires_nine_batters_and_two_pitchers():
     assert any("B: bateadores=9/9, pitchers=1/2" in line for line in result.detail)
 
 
+def test_cpu_roster_requires_each_defensive_position():
+    cards = _playable_cards()
+    incomplete = [
+        card
+        for card in cards
+        if not (card.team_id == "B" and card.position == "SS")
+    ]
+
+    result = validate_cpu_roster_coverage(incomplete, ["A", "B"])
+
+    assert not result.ok
+    assert any("B:" in line and "posiciones faltantes=SS" in line for line in result.detail)
+
+
 def test_starter_pack_gate_uses_real_selector_and_reports_missing_defensive_position():
     cards = _playable_cards()
     assert validate_starter_pack_coverage(cards, ["A", "B"]).ok

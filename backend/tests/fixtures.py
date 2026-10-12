@@ -709,6 +709,7 @@ def seed_versioned_cpu_roster(
         CardRarity.COMMON,
         CardRarity.COMMON,
     )
+    lineup_positions = ("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH")
 
     for index, rarity in enumerate(batter_rarities):
         publishable_player(
@@ -719,6 +720,7 @@ def seed_versioned_cpu_roster(
             role="BATTER",
             rating_model_version="ratings-1.0",
             team=team,
+            position=lineup_positions[index],
         )
     for index in range(2):
         publishable_player(
@@ -729,6 +731,7 @@ def seed_versioned_cpu_roster(
             role="PITCHER",
             rating_model_version="ratings-1.0",
             team=team,
+            position="SP" if index == 0 else "RP",
         )
     db.commit()
 
@@ -752,6 +755,7 @@ def seed_versioned_cpu_roster(
             role="BATTER",
             rating_model_version="ratings-2.0",
             team=team,
+            position=lineup_positions[index],
         )
     for index in range(2):
         publishable_player(
@@ -762,6 +766,7 @@ def seed_versioned_cpu_roster(
             role="PITCHER",
             rating_model_version="ratings-2.0",
             team=team,
+            position="SP" if index == 0 else "RP",
         )
     db.commit()
 
@@ -836,6 +841,8 @@ def seed_incomplete_cpu_roster(
     db.add_all([human_team, cpu_team])
     db.flush()
 
+    lineup_positions = ("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH")
+
     for index in range(human_batters):
         publishable_player(
             db,
@@ -844,6 +851,7 @@ def seed_incomplete_cpu_roster(
             rarity="COMMON",
             role="BATTER",
             team=human_team,
+            position=lineup_positions[index % len(lineup_positions)],
         )
     for index in range(human_pitchers):
         publishable_player(
@@ -853,6 +861,7 @@ def seed_incomplete_cpu_roster(
             rarity="SILVER",
             role="PITCHER",
             team=human_team,
+            position="SP" if index == 0 else "RP",
         )
     for index in range(cpu_batters):
         publishable_player(
@@ -862,6 +871,7 @@ def seed_incomplete_cpu_roster(
             rarity="COMMON",
             role="BATTER",
             team=cpu_team,
+            position=lineup_positions[index % len(lineup_positions)],
         )
     for index in range(cpu_pitchers):
         publishable_player(
@@ -871,6 +881,7 @@ def seed_incomplete_cpu_roster(
             rarity="SILVER",
             role="PITCHER",
             team=cpu_team,
+            position="SP" if index == 0 else "RP",
         )
     db.commit()
 

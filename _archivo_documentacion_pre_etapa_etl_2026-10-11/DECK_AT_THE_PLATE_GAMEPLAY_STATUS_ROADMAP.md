@@ -91,10 +91,10 @@ bateadores = 0. Sin tocar vision/velocity/movement.)
 
 P5-A (identidad de PA + versionado + wiring honesto del pitch log al runtime),
 P5-B (dominio `BatterApproach`: alineación con swing_type/zone_guess/
-pitch_guess) y P5-C (reconciliación stream ↔ estado ↔ box score + fix de la
-clasificación del play terminal) cerrados: ver §Paso 6 y §Paso 7. Sigue lo
-restante de `TELEMETRY-PITCH-001` (eventos no-PA: robo, balks) y lo demás del
-bloque.
+pitch_guess), P5-C (reconciliación stream ↔ estado ↔ box score + fix de la
+clasificación del play terminal) y P5-D (eventos NO-PA en el stream: robos)
+cerrados: ver §Paso 6 y §Paso 7. `TELEMETRY-PITCH-001` pasa a CLOSED. Sigue lo
+demás del bloque de telemetría y el Paso 8 (headless simulator).
 
 ------------------------------------------------------------------------
 
@@ -1523,11 +1523,11 @@ Pendientes:
 
 ``` text
 TELEMETRY-PITCH-001
-Runtime instrumentation not fully wired.
-(PARCIAL P5-A/P5-C: el pitch log se escribe para cada pitch resuelto por
- el bateador y la reconciliación evento ↔ estado ↔ box score existe y pasó;
- falta el pitch NO resuelto por el bateador — p.ej. toma forzada, robo, balks
- — como eventos no-PA del stream.)
+Runtime instrumentation not fully wired.                        CLOSED (P5-A/C/D)
+(P5-A: el pitch log se escribe para cada pitch resuelto por el bateador.
+ P5-C: reconciliación evento ↔ estado ↔ box score demostrada y verificada.
+ P5-D: robos/atrapado robando entran al stream como eventos NO-PA.
+ Fuera de alcance: balks y el pitch no resuelto en toma forzada.)
 
 TELEMETRY-PA-001
 No robust runtime PA identity.                                   CLOSED (P5-A)
@@ -1541,11 +1541,10 @@ BatterApproach telemetry is not fully aligned with runtime
 swing_type / zone_guess / pitch_guess.                           CLOSED (P5-B)
 ```
 
-`TELEMETRY-PITCH-001` sigue abierto en parte: el pitch log cubre cada pitch
-resuelto por `resolve_swing` y la reconciliación stream ↔ estado ↔ box score ya
-está demostrada y verificada (P5-C), pero los eventos fuera de `resolve_swing`
-(robo, atrapado robando, balks) no escriben al stream. Es la deuda abierta de
-P5-C.
+`TELEMETRY-PITCH-001` queda **CLOSED** tras P5-C (reconciliación + fix del play
+terminal) y P5-D (robos en el stream como eventos NO-PA, sin inflar el
+`at_bats`). Fuera de este bloque quedan únicamente balks y la toma forzada del
+pitch no resuelto por el bateador.
 
 ------------------------------------------------------------------------
 
@@ -2063,18 +2062,81 @@ divergencias se reportan para que las arregle la ruta que produjo el dato.
 
 **Qué NO quedó demostrado.**
 
-- **Los robos siguen fuera del stream** (`TELEMETRY-PITCH-001` parcial): un
-  robo/atrapado robando muta corredores y `outs` en `steal_attempt`
-  (`steal_base`) sin escribir un `GameEventLog`. No es un plate appearance y
-  contarlo como tal corrompería el `at_bats` del box score; necesita su propio
-  modelo de evento no-PA. Queda como deuda explícita.
+- **Los robos NO estaban en el stream en el momento de P5-C** — esa deuda se
+  cierra en P5-D (ver subsección siguiente): el `steal_base` no escribía
+  `GameEventLog`; un robo mutaba corredores/`outs` sin telemetría y contarlo
+  como PA corrompería el `at_bats` del box score.
 - **No hay endpoint de integridad.** El verificador es una función de servicio;
   `/games/{id}/integrity` sigue siendo un candidato de Analytics (Paso 9).
-- **`TELEMETRY-PITCH-001` no se cierra del todo** mientras los robos no estén en
-  el stream.
 
-**Siguiente bloque permitido.** Un bloque de eventos no-PA (robos en el stream)
-o el resto de Telemetry v2.
+**Siguiente bloque permitido.** P5-D (eventos NO-PA: robos en el stream) — ver
+subsección siguiente.
+
+### P5-D --- eventos NO-PA en el stream (robos) --- CERRADO
+
+**Problema / finding.** `steal_attempt` (`steal_actions.py`) resolvía cada robo
+(success/out sobre corredores y `outs`) sin escribir un `GameEventLog`: la
+acción no producía telemetría. Y no bastaba con grabarla como un evento más con
+`batter_id`=corredor: el agregador del box score cuenta `at_bats` para todo
+evento no-WALK, con lo que la primera base robada inflaría el `at_bats` de
+quien nunca bateó.
+
+**Hipótesis.** Un robo NO es un plate appearance: entra al event stream como
+evento no-PA (sin `plate_appearance_id`, `runs_scored=0`), consume su
+`sequence_no` del contador global compartido con los PAs, y su clasificación
+(`STOLEN_BASE`/`CAUGHT_STEALING`) excluye al corredor del conteo de `at_bats`
+de forma declarativa (mismo patrón Open/Closed de `_BAT_KEYS`/`_PITCH_KEYS`).
+
+**Contratos prefijados.**
+
+``` text
+Event.STOLEN_BASE / Event.CAUGHT_STEALING (is_non_pa)
+
+steal_base (router) → record_game_event:
+    event_type = STOLEN_BASE si success, si no CAUGHT_STEALING
+    plate_appearance_id = None   (no es un PA)
+    sequence_no = state["event_sequence"]+1  (mismo contador que los PAs)
+    inning / is_top_inning / outs = contexto ANTES del intento
+    runs_scored = 0, rbi = 0
+    Sólo si hay corredor, base objetivo 2b/3b y pitcher activo (un intento real)
+
+box score / player stats: at_bats se cuenta para todo evento no-WALK EXCEPTO
+    _NON_PA_EVENT_TYPES = {STOLEN_BASE, CAUGHT_STEALING}
+```
+
+**Implementación.** `enums.py` (+2 eventos y `is_non_pa`);
+`game_stats_repository.py` (+`_NON_PA_EVENT_TYPES`/`_is_at_bat_event` aplicado
+en `get_game_box_score` y `get_player_game_stats`); `gameplay.py` `steal_base`
+grabó el evento no-PA con el contexto congelado antes de `steal_attempt` (un
+out por robo con tres outs cambia la media entrada y resetea outs).
+
+**Decisión.** Clasificar por `event_type` (registry), no columna de esquema: es
+el mismo mecanismo Open/Closed que ya clasifica toda la estadística; no mueve
+`SCHEMA_HEAD` ni exige migración. La reconciliación ya trataba los eventos sin
+PA id como no-PA (el chequeo `pitch.pa_without_pitch_logs` los omite).
+
+**Resultados / verificación.**
+
+- `tests/test_stats_non_pa.py` (5): `is_non_pa`; un STOLEN_BASE y un
+  CAUGHT_STEALING no inflan `at_bats` (box score ni player stats); no producen
+  hits/carreras ni `runs_allowed`.
+- `test_gameplay_contract.py` (+2): robo con corredor graba el evento no-PA en
+  `GameEventLog` (sin PA id, `sequence_no=1`, `batter_id`=corredor, `outs`
+  correcto según éxito/out); robo sin corredor NO escribe evento.
+- `test_reconciliation_contract.py` (+1): partida jugada + robo → el stream
+  sigue contiguo (`sequence_no` 1..N) y la reconciliación sigue en `[]`.
+- Suite completa: pasa.
+
+**Qué NO quedó demostrado.** Nada dentro del alcance (robos en el stream).
+Quedan fuera por alcance del bloque anterior: bikini/balks no resueltos por el
+bateador y un endpoint `/games/{id}/integrity` (Analytics, Paso 9).
+
+**Siguiente bloque permitido.** El resto de Telemetry v2 o el Paso 8 (headless
+simulator).
+
+**Commit(s).** P5-D (`RUNTIME-TELEMETRY P5-D`).
+
+## Paso 8 --- Headless simulator
 
 **Commit(s).** P5-C (`RUNTIME-TELEMETRY P5-C`).
 
@@ -2259,6 +2321,7 @@ e79c1eb  alembic 0001/0010 DDL-only idempotentes
 365e849  RUNTIME-TELEMETRY P5-A: identidad de PA, versionado y wiring del pitch log
 787b1c6  RUNTIME-TELEMETRY P5-B: dominio BatterApproach (TELEMETRY-DOMAIN-001)
 f6110e2  RUNTIME-TELEMETRY P5-C: reconciliación stream↔estado↔box y clasificación del play terminal
+xxxxxxxx RUNTIME-TELEMETRY P5-D: eventos NO-PA en el stream (robos, atrapado robando) sin inflar at_bats
 ```
 
 Actualizar hashes si alguno fue amendado.
@@ -2369,8 +2432,8 @@ CLUTCH                      DEFERRED (placeholder, sin efecto)
 
 DATA-AUDIT-001              CLOSED  (alcance: Position.PITCHER fuera de is_pitcher)
 PROVENANCE                  CLOSED  (P4 / GAMEPLAY-PROVENANCE-001)
-RUNTIME TELEMETRY           P5-A/P5-B/P5-C CLOSED (PA identity + versioning + pitch log wiring + BatterApproach domain + reconciliation + play-terminal classification); reste no-PA events
-RECONCILIATION              P5-C CLOSED  (verificador reconcile_game + fix clasificación play terminal; deuda: eventos no-PA fuera del stream)
+RUNTIME TELEMETRY           P5-A/P5-B/P5-C/P5-D CLOSED (PA identity + versioning + pitch log wiring + BatterApproach + reconciliation + play-terminal + eventos NO-PA: robos); TELEMETRY-PITCH-001 CLOSED
+RECONCILIATION              P5-C CLOSED  (verificador reconcile_game + fix clasificación play terminal + robos en el stream vía P5-D)
 HEADLESS SIMULATOR          PENDING
 ANALYTICS                   PENDING
 ECONOMY / PACK DESIGN       LATER

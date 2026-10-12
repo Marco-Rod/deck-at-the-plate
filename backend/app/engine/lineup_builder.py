@@ -18,6 +18,7 @@ from app.core.enums import PITCHER_POSITIONS
 #   - "DH": se cubre con la mejor carta no lanzadora disponible (cualquier
 #     jugador de cuadro/jardín) o con un two-way aunque ya esté usada.
 FIELD_SLOT_ORDER: Sequence[str] = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]
+BATTING_SLOT_ORDER: Sequence[str] = [*FIELD_SLOT_ORDER, "DH"]
 
 
 def _is_pitcher(card: object) -> bool:
@@ -83,3 +84,22 @@ def build_optimal_lineup(cards: Collection) -> Dict[str, str]:
         slots["DH"] = dh.id
 
     return slots
+
+
+def build_batting_lineup(cards: Collection) -> list[str] | None:
+    """Construye nueve bateadores válidos para una alineación.
+
+    La función conserva el orden defensivo estable ``C, 1B, …, RF, DH``. No
+    incluye el pitcher: así sirve tanto para el lineup del jugador como para
+    el rival CPU, cuyo abridor se decide por separado.
+
+    Returns:
+        Los nueve ids, o ``None`` si falta alguna posición de campo, DH o se
+        repetiría una carta (por ejemplo un two-way usado dos veces).
+    """
+    slots = build_optimal_lineup(cards)
+    if any(slot not in slots for slot in BATTING_SLOT_ORDER):
+        return None
+
+    lineup = [slots[slot] for slot in BATTING_SLOT_ORDER]
+    return lineup if len(set(lineup)) == len(BATTING_SLOT_ORDER) else None

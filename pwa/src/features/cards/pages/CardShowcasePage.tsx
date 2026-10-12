@@ -5,7 +5,9 @@ import { useRosterStore, selectInventory } from '@/features/team/rosterStore'
 import { PlayerCardShowcase } from '@/features/cards/components/PlayerCardShowcase'
 import { Spinner } from '@/shared/ui'
 
-const FILTERS = ['ALL', 'SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH']
+// P se conserva mientras exista el catálogo V1 ya publicado; los siguientes
+// catálogos derivarán SP/RP desde las aperturas observadas.
+const FILTERS = ['ALL', 'P', 'SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH']
 const RARITY_ORDER: Record<string, number> = {
   DIAMOND: 5,
   GOLD: 4,

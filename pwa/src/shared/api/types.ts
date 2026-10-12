@@ -75,9 +75,11 @@ export interface UserTeam {
 
 export interface PitchAttribute {
   pitch_type: string
-  velocity: number
-  control: number
-  movement: number
+  // El catálogo V1 conoce el tipo y el uso real; los atributos por pitcheo
+  // llegan sólo cuando la política específica de pitcheos esté disponible.
+  velocity?: number
+  control?: number
+  movement?: number
 }
 
 export type CardRarity = 'COMMON' | 'BRONZE' | 'SILVER' | 'GOLD' | 'DIAMOND'
@@ -85,6 +87,8 @@ export type CardRarity = 'COMMON' | 'BRONZE' | 'SILVER' | 'GOLD' | 'DIAMOND'
 export interface PlayerCard {
   id: string
   team_id: string | null
+  team_abbreviation?: string | null
+  team_name?: string | null
   name: string
   number: string
   position: string

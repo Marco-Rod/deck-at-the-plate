@@ -469,17 +469,13 @@ def test_crear_cpu_selecciona_roster_inicial_deterministicamente(
 
     cpu_batters = [card for card in seeded["cpu_cards"] if card.is_batter]
     cpu_pitchers = [card for card in seeded["cpu_cards"] if card.is_pitcher]
-    expected_lineup = [
-        card.id
-        for card in sorted(
-            cpu_batters,
-            key=lambda card: (-card.overall, card.id),
-        )[:9]
-    ]
-    expected_pitcher = sorted(
-        cpu_pitchers,
-        key=lambda card: (-card.overall, card.id),
-    )[0].id
+    from app.engine.lineup_builder import build_batting_lineup
+
+    expected_lineup = build_batting_lineup(
+        sorted(cpu_batters, key=lambda card: (-card.overall, card.id))
+    )
+    assert expected_lineup is not None
+    expected_pitcher = next(card.id for card in cpu_pitchers if card.position == "SP")
 
     payload = {
         "home_user_id": me["user_id"],
@@ -497,6 +493,48 @@ def test_crear_cpu_selecciona_roster_inicial_deterministicamente(
     state = resp.json()["state_data"]
     assert state["away_lineup"] == expected_lineup
     assert state["away_pitcher_id"] == expected_pitcher
+
+
+def test_crear_rechaza_cpu_sin_cobertura_defensiva(
+    client,
+    register_user,
+    seed_session,
+):
+    """Nueve bateadores no bastan: la CPU debe cubrir el diamante y DH."""
+    from app.models import UserCardInventory
+    from tests.fixtures import seed_incomplete_cpu_roster
+
+    seeded = seed_incomplete_cpu_roster(
+        seed_session,
+        human_batters=9,
+        human_pitchers=1,
+        cpu_batters=9,
+        cpu_pitchers=1,
+    )
+    # Sustituye SS por un segundo 1B: el total de bateadores sigue siendo 9.
+    next(card for card in seeded["cpu_cards"] if card.position == "SS").position = "1B"
+    seed_session.commit()
+
+    me = register_user("ct_cpu_missing_ss")
+    human_batters = [card for card in seeded["human_cards"] if card.is_batter]
+    human_pitcher = next(card for card in seeded["human_cards"] if card.is_pitcher)
+    for card in [*human_batters, human_pitcher]:
+        seed_session.add(UserCardInventory(user_id=me["user_id"], card_id=card.id))
+    seed_session.commit()
+
+    response = _create(client, {
+        "home_user_id": me["user_id"],
+        "away_user_id": seeded["cpu_team"].id,
+        "game_mode": "PVE",
+        "player_position": "HOME",
+        "home_pitcher_id": human_pitcher.id,
+        "home_lineup": [card.id for card in human_batters],
+        "home_tactics_deck": ["t1"],
+        "away_tactics_deck": ["t1"],
+    }, headers=_ban(me))
+
+    assert response.status_code == 400
+    assert "no puede formar un lineup válido" in response.json()["detail"]
 
 
 def test_get_sesion_no_encontrada_404(client, register_user):

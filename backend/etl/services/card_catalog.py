@@ -40,6 +40,7 @@ from app.models import (
     CardRatingProfile,
     PlayerCardModel,
     PlayerSeason,
+    PitcherSeasonStats,
     RatingDistribution,
     SourceTeamGameTeamMapping,
     SourceTeamRosterMember,
@@ -57,6 +58,7 @@ from etl.services.base_eligibility_policy import (
 )
 from etl.services.eligibility_policies import ELIGIBILITY_POLICIES
 from etl.config.ratings_2 import CLUTCH_NEUTRAL_RATING
+from etl.services.pitcher_roles import classify_pitcher_role
 from etl.validators.catalog_gameplay import (
     ValidationResult,
     validate_cpu_roster_coverage,
@@ -246,6 +248,18 @@ def publish_card_catalog(
     # Orden determinista (§two-way): un jugador aporta UNA carta; para los
     # two-way gana el rol de su posición primaria (ver profile_publish_order).
     profiles = sorted(profile_query.all(), key=profile_publish_order)
+    player_season_ids = [profile.player_season_id for profile in profiles]
+    pitcher_stats_by_season = {}
+    if player_season_ids:
+        pitcher_stats_by_season = {
+            stats.player_season_id: stats
+            for stats in db.query(PitcherSeasonStats)
+            .filter(PitcherSeasonStats.player_season_id.in_(player_season_ids))
+            .all()
+        }
+    jersey_numbers = _jersey_numbers_for_catalog(
+        db, season=season, as_of_date=data_end_date
+    )
 
     rows_to_insert: list[PlayerCardModel] = []
     seen_players: set[str] = set()
@@ -295,6 +309,8 @@ def publish_card_catalog(
             game_team,
             rating_profile,
             rarity=rarity,
+            pitcher_stats=pitcher_stats_by_season.get(profile.player_season_id),
+            jersey_number=jersey_numbers.get((player.id, game_team)),
         )
         if payload is None:
             skipped_unresolved += 1
@@ -663,6 +679,47 @@ def _game_team_for_player(db: Session, player_id: str) -> str | None:
     return row[0] if row else None
 
 
+def _jersey_numbers_for_catalog(
+    db: Session, *, season: int, as_of_date: date | None
+) -> dict[tuple[str, str], str]:
+    """Resuelve dorsales SOURCE por jugador/franquicia GAME para una edición.
+
+    El dorsal pertenece al roster de una temporada, no a GamePlayerIdentity:
+    una misma persona puede cambiar de número o de equipo entre catálogos.
+    Se elige el snapshot ACTIVE más reciente hasta la fecha de corte.
+    """
+    query = (
+        db.query(
+            SourceTeamRosterMember.player_id,
+            SourceTeamGameTeamMapping.team_id,
+            SourceTeamRosterMember.jersey_number,
+        )
+        .join(
+            SourceTeamRosterSnapshot,
+            SourceTeamRosterSnapshot.id
+            == SourceTeamRosterMember.roster_snapshot_id,
+        )
+        .join(
+            SourceTeamGameTeamMapping,
+            SourceTeamGameTeamMapping.source_team_id
+            == SourceTeamRosterSnapshot.source_team_id,
+        )
+        .filter(SourceTeamRosterSnapshot.season == season)
+        .filter(SourceTeamRosterSnapshot.roster_type == "ACTIVE")
+        .filter(SourceTeamGameTeamMapping.valid_to.is_(None))
+    )
+    if as_of_date is not None:
+        query = query.filter(SourceTeamRosterSnapshot.as_of_date <= as_of_date)
+
+    numbers: dict[tuple[str, str], str] = {}
+    rows = query.order_by(SourceTeamRosterSnapshot.as_of_date.desc()).all()
+    for player_id, team_id, jersey_number in rows:
+        number = str(jersey_number or "").strip()
+        if number:
+            numbers.setdefault((player_id, team_id), number)
+    return numbers
+
+
 _RATING_FIELDS = (
     "contact_rating",
     "power_rating",
@@ -792,6 +849,8 @@ def _card_from_profile(
     game_team_id: str,
     rating_profile: CardRatingProfile | None = None,
     rarity=None,
+    pitcher_stats: PitcherSeasonStats | None = None,
+    jersey_number: str | None = None,
 ) -> PlayerCardModel | None:
     source = rating_profile if rating_profile is not None else profile
     values = {field: getattr(source, field) for field in _RATING_FIELDS}
@@ -807,6 +866,12 @@ def _card_from_profile(
     position = player.primary_position or "UT"
     if is_two_way:
         position = "TWP" if position in ("SP", "RP", "P") else position
+    elif position in PITCHER_POSITIONS:
+        position = classify_pitcher_role(
+            position,
+            games=getattr(pitcher_stats, "games", None),
+            starts=getattr(pitcher_stats, "starts", None),
+        )
     # DATA-STUFF-001B-1 — materializar Stuff desde el perfil autoritativo.
     #
     # `stuff_rating` ya viajaba en `_RATING_FIELDS` pero nunca llegaba a la
@@ -838,7 +903,9 @@ def _card_from_profile(
         id=_new_id(),
         team_id=game_team_id,
         name=identity.display_name,
-        number=identity.default_jersey_number or "00",
+        # El roster es la fuente autoritativa del dorsal de esta edición. La
+        # identidad sólo conserva un fallback legacy para cartas sin snapshot.
+        number=jersey_number or identity.default_jersey_number or "00",
         position=position,
         overall=overall,
         rarity=rarity,
