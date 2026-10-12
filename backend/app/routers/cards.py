@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 
-from app.schemas import TeamBaseSchema, TeamRosterResponseSchema
+from app.schemas import PlayerCardSchema, TeamBaseSchema, TeamRosterResponseSchema
 from app.database import get_db
 from app.repositories.card_repository import get_card_by_id as repo_get_card_by_id
 from app.repositories.team_repository import (
@@ -43,7 +43,7 @@ def get_team_roster(team_id: str, db: Session = Depends(get_db)):
     }
 
 
-@router.get("/{card_id}")
+@router.get("/{card_id}", response_model=PlayerCardSchema)
 def get_card_details(card_id: str, db: Session = Depends(get_db)):
     """Consulta los atributos detallados de una carta específica por su ID."""
     card = repo_get_card_by_id(db, card_id)

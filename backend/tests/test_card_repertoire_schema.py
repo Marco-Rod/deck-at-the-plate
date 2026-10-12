@@ -8,12 +8,16 @@ from app.schemas.user import UserInventoryResponseSchema
 V1_PITCHER_CARD = {
     "id": "card-1",
     "team_id": "team-1",
+    "team_primary_color": "#123456",
+    "team_secondary_color": "#abcdef",
     "name": "Pitcher V1",
     "number": "35",
     "position": "SP",
     "overall": 80,
     "rarity": "COMMON",
     "is_two_way": False,
+    "bat_side": "S",
+    "throw_hand": "R",
     "power": 30,
     "contact": 30,
     "velocity": 88,
@@ -39,6 +43,10 @@ def test_player_card_schema_accepts_v1_repertoire_without_per_pitch_attributes()
     assert card.repertoire[0].velocity is None
     assert card.repertoire[0].control is None
     assert card.repertoire[0].movement is None
+    assert card.team_primary_color == "#123456"
+    assert card.team_secondary_color == "#abcdef"
+    assert card.bat_side == "S"
+    assert card.throw_hand == "R"
 
 
 def test_starter_pack_response_accepts_v1_repertoire():

@@ -89,12 +89,16 @@ export interface PlayerCard {
   team_id: string | null
   team_abbreviation?: string | null
   team_name?: string | null
+  team_primary_color?: string | null
+  team_secondary_color?: string | null
   name: string
   number: string
   position: string
   overall: number
   rarity: CardRarity
   is_two_way: boolean
+  bat_side?: 'L' | 'R' | 'S' | null
+  throw_hand?: 'L' | 'R' | null
   power: number
   contact: number
   velocity: number

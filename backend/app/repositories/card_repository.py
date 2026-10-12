@@ -19,7 +19,12 @@ def get_card_by_id(db, card_id) -> "PlayerCardModel | None":
     """
     if card_id is None:
         return None
-    return db.query(PlayerCardModel).filter(PlayerCardModel.id == card_id).first()
+    return (
+        db.query(PlayerCardModel)
+        .options(joinedload(PlayerCardModel.team), joinedload(PlayerCardModel.player))
+        .filter(PlayerCardModel.id == card_id)
+        .first()
+    )
 
 
 def find_all_cards(db) -> Sequence["PlayerCardModel"]:
@@ -119,7 +124,10 @@ def find_inventory_with_cards(
     return (
         db.query(UserCardInventory, PlayerCardModel)
         .join(PlayerCardModel, PlayerCardModel.id == UserCardInventory.card_id)
-        .options(joinedload(PlayerCardModel.team))
+        .options(
+            joinedload(PlayerCardModel.team),
+            joinedload(PlayerCardModel.player),
+        )
         .filter(UserCardInventory.user_id == user_id)
         .all()
     )

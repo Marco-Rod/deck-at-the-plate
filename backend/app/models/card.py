@@ -171,6 +171,28 @@ class PlayerCardModel(Base):
         """Nombre público de la franquicia de la carta."""
         return self.team.name if self.team is not None else None
 
+    @property
+    def team_primary_color(self) -> str | None:
+        """Color primario de la franquicia para renderizar la carta."""
+        return self.team.primary_color if self.team is not None else None
+
+    @property
+    def team_secondary_color(self) -> str | None:
+        """Color secundario de la franquicia para renderizar la carta."""
+        return self.team.secondary_color if self.team is not None else None
+
+    @property
+    def bat_side(self) -> str | None:
+        """Mano declarada al batear (L/R/S) de la identidad del jugador."""
+        bats = self.player.bats if self.player is not None else None
+        return bats.value if bats is not None else None
+
+    @property
+    def throw_hand(self) -> str | None:
+        """Mano declarada al lanzar (L/R) de la identidad del jugador."""
+        throws = self.player.throws if self.player is not None else None
+        return throws.value if throws is not None else None
+
     def get_pitch_stats(self, pitch_type_name: str) -> dict | None:
         """
         Retorna las estadísticas individuales de un picheo específico del repertorio.

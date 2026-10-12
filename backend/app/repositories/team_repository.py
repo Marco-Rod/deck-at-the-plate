@@ -6,6 +6,8 @@ Centraliza las consultas a la tabla Team y sus cartas.
 from typing import Sequence, TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy.orm import joinedload
+
 from app.models import PlayerCardModel, Team
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -71,7 +73,11 @@ def find_cards_by_team(
     team_id = resolve_team_to_uuid(db, team_ref)
     if team_id is None:
         return []
-    query = db.query(PlayerCardModel).filter(PlayerCardModel.team_id == team_id)
+    query = (
+        db.query(PlayerCardModel)
+        .options(joinedload(PlayerCardModel.team), joinedload(PlayerCardModel.player))
+        .filter(PlayerCardModel.team_id == team_id)
+    )
     if catalog_id is not None:
         query = query.filter(PlayerCardModel.catalog_id == catalog_id)
     if order_by_overall_desc:

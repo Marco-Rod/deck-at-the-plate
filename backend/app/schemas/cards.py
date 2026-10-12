@@ -32,12 +32,18 @@ class PlayerCardSchema(BaseModel):
     team_id: Optional[str] = None
     team_abbreviation: Optional[str] = None
     team_name: Optional[str] = None
+    team_primary_color: Optional[str] = None
+    team_secondary_color: Optional[str] = None
     name: str
     number: str
     position: str
     overall: int
     rarity: CardRarity
     is_two_way: bool
+    # Identidad física para UI y futuras reglas de matchup. ``S`` significa
+    # switch hitter; las cartas legacy pueden no tener todavía estos datos.
+    bat_side: Optional[str] = None
+    throw_hand: Optional[str] = None
     
     # Atributos de Bateo
     power: int
