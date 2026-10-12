@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
 import { PitcherCard } from './PlayerCards'
 
 const pitcher = {
@@ -18,21 +18,9 @@ const pitcher = {
 }
 
 describe('PlayerCards', () => {
-  it('keeps pitcher substitution disabled until five pitches', () => {
-    const onChangePitcher = vi.fn()
-    render(
-      <PitcherCard
-        pitcher={pitcher}
-        role="PITCHER"
-        hoveredStat={null}
-        setHoveredStat={vi.fn()}
-        onChangePitcher={onChangePitcher}
-      />,
-    )
+  it('renders the canonical pitcher card', () => {
+    render(<PitcherCard pitcher={pitcher} />)
 
-    const button = screen.getByRole('button', { name: '1 lanz. para cambio' })
-    expect(button).toBeDisabled()
-    fireEvent.click(button)
-    expect(onChangePitcher).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Ace, P, OVR 91')).toBeInTheDocument()
   })
 })

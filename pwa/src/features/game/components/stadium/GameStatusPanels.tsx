@@ -16,14 +16,14 @@ export function Header({ homeTeamName, isConnected, onQuit }: HeaderProps) {
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="mb-2 flex items-center justify-between lg:mb-0"
+      className={`${styles.stadiumHeader} mb-2 flex items-center justify-between lg:mb-0`}
     >
-      <h1 className="font-sports text-2xl font-bold uppercase tracking-wider text-koshien-chalk sm:text-3xl lg:text-2xl">
+      <h1 className={styles.stadiumTitle}>
         {homeTeamName} VS CPU
       </h1>
       <div className="flex items-center gap-3">
         <span
-          className={`hidden font-vintage text-[11px] font-bold uppercase tracking-widest sm:inline ${
+          className={`${styles.connectionStatus} hidden sm:inline ${
             isConnected
               ? 'text-[#4ef09a] drop-shadow-[0_0_6px_rgba(78,240,154,0.8)]'
               : 'text-koshien-red'
@@ -35,7 +35,7 @@ export function Header({ homeTeamName, isConnected, onQuit }: HeaderProps) {
           whileHover={{ scale: 1.05, borderColor: '#FF554F' }}
           whileTap={{ scale: 0.95 }}
           onClick={onQuit}
-          className="rounded border border-koshien-red bg-koshien-dark px-4 py-2 text-sm font-bold uppercase text-koshien-red transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koshien-red sm:px-6 sm:py-2.5 lg:px-4 lg:py-2 lg:text-xs"
+          className={styles.quitButton}
           aria-label="Finalizar partida"
         >
           <span className="text-xs sm:text-sm lg:text-xs">🎬 FINALIZAR</span>
@@ -58,21 +58,21 @@ export function Scoreboard({ homeTeamName, awayTeamName, homeScore, awayScore }:
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: 0.1 }}
-      className="neon-amber border border-koshien-border bg-koshien-dark/40 p-3 sm:p-4 lg:p-2"
+      className={`${styles.stadiumPanel} ${styles.scoreboardPanel}`}
     >
-      <div className="mb-2 flex items-center justify-between border-b border-koshien-border/30 pb-2">
-        <span className="truncate font-vintage text-[10px] uppercase tracking-widest text-koshien-gold">
+      <div className={styles.scoreboardRow}>
+        <span className={`${styles.scoreboardTeam} ${styles.scoreboardHome}`}>
           {homeTeamName}
         </span>
-        <span className="font-sports text-3xl font-bold text-koshien-chalk lg:text-2xl">
+        <span className={styles.scoreboardScore}>
           {homeScore}
         </span>
       </div>
-      <div className="mb-2 flex items-center justify-between border-b border-koshien-border/30 pb-2">
-        <span className="truncate font-vintage text-[10px] uppercase tracking-widest text-koshien-muted">
+      <div className={styles.scoreboardRow}>
+        <span className={`${styles.scoreboardTeam} ${styles.scoreboardAway}`}>
           {awayTeamName}
         </span>
-        <span className="font-sports text-3xl font-bold text-koshien-chalk lg:text-2xl">
+        <span className={styles.scoreboardScore}>
           {awayScore}
         </span>
       </div>
@@ -131,7 +131,7 @@ export function GameSituation({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: 0.2 }}
-      className={`${styles.gameSituation} neon-amber border border-koshien-border bg-koshien-dark/40 p-3 sm:p-4`}
+      className={`${styles.gameSituation} ${styles.stadiumPanel} ${styles.situationPanel}`}
     >
       <div className={styles.countRow}>
         {count.map(({ label, total, value, colorClass }) => (

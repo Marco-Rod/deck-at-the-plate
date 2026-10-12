@@ -3,7 +3,7 @@ import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
 import { cardFranchiseLabel, isPitcherCard } from '@/shared/lib/playerPositions'
 import './PlayerCard.css'
 
-type CardSize = 'compact' | 'default' | 'showcase'
+type CardSize = 'compact' | 'default' | 'showcase' | 'game'
 
 type Props = {
   card: PlayerCardData

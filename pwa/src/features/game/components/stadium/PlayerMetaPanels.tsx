@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion'
-import type { FatigueBand } from '@/shared/api/types'
+import type { FatigueBand, PitchAttribute } from '@/shared/api/types'
 import styles from '../../pages/StadiumPage.module.css'
 
 interface PitcherMeta {
   stamina: number
   fatigueBand: FatigueBand | null
   pitchCount: number
+  repertoire?: PitchAttribute[] | null
 }
 
 const FATIGUE_BAND_LABEL: Record<FatigueBand, string> = {
@@ -31,15 +32,18 @@ export function PitcherMetaBar({ pitcher }: { pitcher: PitcherMeta }) {
   const staminaText = bandLabel ? `STAMINA ${bandLabel}` : `STAMINA ${pitcher.stamina}%`
   return (
     <motion.div
-      className={`${styles.pitcherMeta} flex flex-col justify-center gap-1 border border-koshien-dark/40 bg-koshien-dark/60 p-2 sm:p-3 lg:p-2`}
+      className={`${styles.pitcherMeta} ${styles.pitcherIntel} flex flex-col justify-center gap-1`}
     >
       <div className="flex items-center justify-between">
         <span className="font-sports text-[10px] font-bold uppercase tracking-wider text-koshien-gold sm:text-sm lg:text-[9px]">
-          {staminaText}
+          <span className="sm:hidden">STA {Math.round(pitcher.stamina)}%</span>
+          <span className="hidden sm:inline">{staminaText}</span>
         </span>
-        <span className="font-vintage text-[10px] uppercase text-koshien-cream sm:text-sm lg:text-[9px]">
-          ⚾ {pitcher.pitchCount} LANZ.
-        </span>
+        <div className="font-vintage text-[10px] uppercase text-koshien-cream sm:text-sm lg:text-[9px]">
+          <span className="sm:hidden">⚾ {pitcher.pitchCount}</span>
+          <span className="hidden sm:inline">⚾ {pitcher.pitchCount} LANZ.</span>
+          <span className="hidden desktop:inline"> · {pitcher.repertoire?.length ?? 0} PIT.</span>
+        </div>
       </div>
       <div className="h-1 w-full overflow-hidden rounded bg-koshien-dark/50 lg:h-[3px]">
         <motion.div
@@ -59,7 +63,7 @@ export function NextBatterPreview({ nextBatter }: { nextBatter: BatterPreview })
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: 0.45 }}
-      className={`${styles.nextBatter} neon-green border-2 border-koshien-light-green bg-koshien-green/20`}
+      className={`${styles.nextBatter} ${styles.nextBatterIntel}`}
     >
       <div className="flex items-center justify-between">
         <span className="font-vintage text-[9px] font-bold uppercase tracking-wider text-koshien-cream lg:text-[8px] desktop:text-[clamp(0.875rem,2.5dvh,1.5rem)]">

@@ -16,6 +16,30 @@
   background-repeat: no-repeat;
 }
 
+/* La atmósfera unifica estadio, HUD y cartas sin teñirlos con un color de
+   franquicia. Mantiene el campo visible y concentra la lectura en el centro. */
+.stadiumAtmosphere {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(31, 92, 81, .09) 0%, transparent 42%),
+    radial-gradient(ellipse at 50% 100%, rgba(180, 122, 50, .07), transparent 48%),
+    linear-gradient(90deg, rgba(1, 7, 9, .66), rgba(3, 13, 15, .35) 42%, rgba(1, 7, 9, .66)),
+    linear-gradient(180deg, rgba(1, 7, 9, .42), rgba(0, 4, 6, .6));
+}
+
+.stadiumAtmosphere::after {
+  position: absolute;
+  inset: 0;
+  opacity: .12;
+  background-image: radial-gradient(rgba(213, 239, 227, .28) .55px, transparent .7px);
+  background-size: 5px 5px;
+  content: '';
+  mix-blend-mode: soft-light;
+}
+
 @media (max-width: 1199.98px) {
   .gameBg {
     background-image: image-set(
@@ -64,6 +88,87 @@
 .areaSituation > * {
   flex: 1;
 }
+
+/* ===========================================================================
+   DUGOUT HUD — paneles de lectura, oscuros y técnicos.
+   Las cartas mantienen el color de franquicia; el HUD usa una paleta neutra
+   para que información y coleccionables no compitan entre sí.
+   =========================================================================== */
+.stadiumHeader {
+  min-height: 42px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(133, 180, 176, .16);
+}
+
+.stadiumTitle {
+  margin: 0;
+  color: #eef4ee;
+  font-family: 'Oswald', sans-serif;
+  font-size: clamp(18px, 2.2vw, 27px);
+  font-weight: 700;
+  letter-spacing: .07em;
+  line-height: 1;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .8);
+}
+
+.connectionStatus {
+  font-family: 'Oswald', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.quitButton {
+  border: 1px solid rgba(255, 85, 79, .82);
+  border-radius: 6px;
+  background: linear-gradient(145deg, rgba(30, 17, 22, .9), rgba(7, 12, 15, .94));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05), 0 5px 18px rgba(0, 0, 0, .28);
+  color: #ff7169;
+  font-family: 'Oswald', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  padding: 8px 14px;
+  text-transform: uppercase;
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.quitButton:hover { background: rgba(105, 28, 30, .32); border-color: #ff8a83; box-shadow: 0 0 14px rgba(255, 85, 79, .22); }
+.quitButton:focus-visible { outline: 2px solid #ff9a92; outline-offset: 3px; }
+
+.stadiumPanel {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(117, 163, 158, .42);
+  background:
+    linear-gradient(105deg, rgba(101, 165, 154, .07), transparent 28%),
+    linear-gradient(145deg, rgba(13, 24, 28, .93), rgba(5, 11, 14, .88));
+  box-shadow: inset 0 0 0 1px rgba(232, 245, 239, .035), inset 0 1px 0 rgba(222, 249, 240, .06), 0 12px 28px rgba(0, 0, 0, .22);
+}
+
+.stadiumPanel::before {
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  border: 1px solid rgba(123, 177, 170, .12);
+  content: '';
+}
+
+.scoreboardPanel,
+.situationPanel {
+  box-sizing: border-box;
+  height: 100%;
+}
+
+.scoreboardPanel { padding: clamp(10px, 1.5dvh, 16px); }
+.scoreboardRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 5px 0; }
+.scoreboardRow + .scoreboardRow { border-top: 1px solid rgba(153, 197, 190, .16); }
+.scoreboardTeam { overflow: hidden; color: #d9e4df; font-family: 'Oswald', sans-serif; font-size: clamp(10px, .9vw, 13px); font-weight: 600; letter-spacing: .1em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.scoreboardHome { color: #b8d9cd; }
+.scoreboardAway { color: #9eafaa; }
+.scoreboardScore { color: #f3f4ec; font-family: 'Barlow Condensed', sans-serif; font-size: clamp(34px, 3vw, 48px); font-weight: 800; letter-spacing: -.04em; line-height: .8; text-shadow: 0 3px 10px rgba(0, 0, 0, .75); }
+
+.situationPanel { padding: clamp(10px, 1.5dvh, 16px); }
 
 /* ===========================================================================
    CORE GAMEPLAY  (Pitcher | Strike Zone | Batter(+Next))
@@ -119,6 +224,29 @@
   min-height: 0;
 }
 
+/* La carta canónica conserva su relación 3:4. El contenedor de juego sólo
+   decide cuánto espacio puede ocupar dentro del HUD; no la estira como el
+   panel rectangular anterior. */
+.gamePlayerCard {
+  min-height: 0;
+  justify-content: flex-start;
+}
+
+.gamePlayerCard :global(.player-card--game) {
+  width: min(100%, 256px);
+  height: auto;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.pitcherLiveInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+}
+
 /* ===========================================================================
    STRIKE ZONE  (cuadrada; limitada explícitamente)
    =========================================================================== */
@@ -142,12 +270,119 @@
   z-index: 20;
 }
 
+/* Selector de repertorio y acciones contextuales: herramientas del turno,
+   no llamados decorativos. Comparten la capa técnica del centro de juego. */
+.pitchSelector { width: 100%; }
+.pitchSelectorGrid {
+  gap: 6px;
+  border: 1px solid rgba(111, 170, 158, .62);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(12, 28, 31, .98), rgba(4, 12, 15, .97));
+  box-shadow: inset 0 0 0 1px rgba(225, 247, 238, .05), 0 10px 24px rgba(0, 0, 0, .42);
+  padding: 7px;
+}
+
+.pitchOption {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+  border: 1px solid rgba(110, 161, 153, .34);
+  border-radius: 3px;
+  background: rgba(8, 20, 23, .86);
+  color: #e5eee9;
+  padding: 8px;
+  text-align: center;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+
+.pitchOption:hover:not(:disabled) { border-color: rgba(234, 191, 104, .78); background: rgba(28, 53, 51, .84); }
+.pitchOption:disabled { cursor: not-allowed; }
+.pitchOption:focus-visible { outline: 2px solid #f2bf68; outline-offset: 2px; }
+.pitchOptionSelected { z-index: 1; border-color: #eabe6a; background: linear-gradient(145deg, rgba(53, 125, 105, .72), rgba(12, 48, 44, .92)); box-shadow: inset 0 0 0 1px rgba(246, 223, 159, .16), 0 0 11px rgba(98, 208, 166, .17); }
+.pitchOptionType { display: block; color: #f1f3eb; font-family: 'Barlow Condensed', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .04em; line-height: .9; }
+.pitchOptionVelocity { display: block; margin-top: 4px; color: #a9c3bb; font-family: 'Oswald', sans-serif; font-size: 9px; letter-spacing: .1em; line-height: 1; text-transform: uppercase; }
+.pitchOptionSelected .pitchOptionType { color: #ffdf94; }
+.pitchOptionSelected .pitchOptionVelocity { color: #d9f0e4; }
+.pitchSelectorEmpty { grid-column: span 2; color: #9aafa8; font-family: 'Oswald', sans-serif; font-size: 10px; letter-spacing: .12em; padding: 12px 4px; text-align: center; text-transform: uppercase; }
+
+.contextAction,
+.contextReadout {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid rgba(232, 185, 93, .5);
+  border-radius: 4px;
+  background: linear-gradient(145deg, rgba(20, 37, 37, .94), rgba(5, 13, 16, .94));
+  color: #e7bd6a;
+  font-family: 'Oswald', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .13em;
+  padding: 7px 10px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.contextAction { cursor: pointer; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease; }
+.contextAction:hover { border-color: #ffdd91; background: rgba(55, 76, 66, .94); box-shadow: 0 0 12px rgba(232, 185, 93, .16); }
+.contextAction:focus-visible { outline: 2px solid #ffdc91; outline-offset: 2px; }
+.contextAction:disabled { cursor: not-allowed; border-color: rgba(112, 136, 130, .28); background: rgba(5, 12, 15, .64); box-shadow: none; color: rgba(151, 171, 163, .52); }
+.contextAction:disabled:hover { border-color: rgba(112, 136, 130, .28); background: rgba(5, 12, 15, .64); box-shadow: none; }
+.pitcherChangeAction { min-height: 28px; padding: 5px 8px; font-size: 9px; }
+.contextReadout { border-color: rgba(111, 170, 158, .45); color: #bad4ca; }
+.contextReadoutMobile { padding: 8px; }
+
 .strikeZoneBox {
   width: 100%;
   justify-self: center;
   min-width: 0;
   min-height: 0;
 }
+
+/* Centro táctico: una retícula fría y silenciosa que responde con rojo sólo
+   al seleccionar una zona. El ámbar queda reservado al rótulo y las acciones. */
+.strikeZonePanel {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid rgba(120, 169, 161, .46);
+  background:
+    radial-gradient(circle at 50% 48%, rgba(80, 147, 135, .09), transparent 48%),
+    linear-gradient(145deg, rgba(11, 23, 27, .94), rgba(4, 10, 13, .88));
+  box-shadow: inset 0 0 0 1px rgba(227, 248, 239, .035), inset 0 0 24px rgba(0, 0, 0, .52), 0 12px 26px rgba(0, 0, 0, .22);
+  padding: clamp(7px, 1.1dvh, 11px);
+}
+
+.strikeZonePanel::before,
+.strikeZonePanel::after {
+  position: absolute;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  content: '';
+}
+
+.strikeZonePanel::before { top: 5px; left: 5px; border-top: 1px solid rgba(244, 190, 93, .78); border-left: 1px solid rgba(244, 190, 93, .78); }
+.strikeZonePanel::after { right: 5px; bottom: 5px; border-right: 1px solid rgba(244, 190, 93, .58); border-bottom: 1px solid rgba(244, 190, 93, .58); }
+
+.strikeZoneTitle {
+  position: relative;
+  z-index: 2;
+  margin-bottom: clamp(4px, .8dvh, 8px);
+  color: #e9bf68;
+  font-family: 'Oswald', sans-serif;
+  font-size: clamp(8px, .75vw, 11px);
+  font-weight: 700;
+  letter-spacing: .16em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.strikeZoneGrid { position: relative; z-index: 2; gap: clamp(3px, .45vw, 6px); }
+.strikeZoneCell { border: 1px solid rgba(103, 157, 149, .42); border-radius: 3px; background: linear-gradient(135deg, rgba(13, 29, 33, .88), rgba(5, 13, 16, .68)); box-shadow: inset 0 1px 0 rgba(220, 249, 238, .035); }
+.strikeZoneCell:hover { border-color: rgba(229, 190, 103, .72); background: rgba(39, 59, 56, .62); }
+.strikeZoneCellSelected { border: 2px solid #ff625b; background: linear-gradient(145deg, rgba(144, 37, 40, .46), rgba(71, 17, 22, .58)); box-shadow: inset 0 0 0 1px rgba(255, 181, 170, .2), 0 0 13px rgba(255, 85, 79, .32); }
 
 .areaNext {
   grid-area: next;
@@ -175,6 +410,19 @@
   max-width: 100%;
 }
 
+/* Inteligencia de turno: información secundaria con contraste controlado.
+   El color marca disponibilidad/estado, sin competir con las cartas. */
+.pitcherIntel {
+  box-sizing: border-box;
+  border: 1px solid rgba(107, 157, 149, .34);
+  background: linear-gradient(105deg, rgba(70, 137, 123, .12), transparent 54%), rgba(5, 14, 17, .78);
+  box-shadow: inset 0 0 0 1px rgba(224, 247, 238, .035), 0 7px 16px rgba(0, 0, 0, .18);
+  padding: 8px;
+}
+
+.pitcherIntel :global(.font-sports) { font-family: 'Oswald', sans-serif; letter-spacing: .06em; }
+.pitcherIntel :global(.font-vintage) { color: #cbd8d3; font-family: 'Oswald', sans-serif; letter-spacing: .08em; }
+
 .nextBatter {
   width: 100%;
   display: flex;
@@ -183,6 +431,20 @@
   box-sizing: border-box;
   border-radius: 0.25rem;
 }
+
+.nextBatterIntel {
+  box-sizing: border-box;
+  border: 1px solid rgba(87, 211, 168, .68);
+  border-radius: 5px;
+  background:
+    linear-gradient(110deg, rgba(72, 191, 150, .14), transparent 48%),
+    linear-gradient(145deg, rgba(10, 28, 29, .94), rgba(5, 14, 17, .92));
+  box-shadow: inset 0 0 0 1px rgba(207, 255, 231, .055), 0 0 16px rgba(67, 214, 165, .14), 0 8px 18px rgba(0, 0, 0, .2);
+  padding: 9px 11px;
+}
+
+.nextBatterIntel :global(.font-vintage) { font-family: 'Oswald', sans-serif; letter-spacing: .07em; }
+.nextBatterIntel :global(.font-sports) { font-family: 'Barlow Condensed', sans-serif; }
 
 /* ===========================================================================
    ACTION ROW  (Action Cards + LANZAR) - una sola región inferior
@@ -203,6 +465,76 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Módulos tácticos: conservan la huella de una carta, pero se leen como
+   decisiones de turno y no como cartas de jugador. */
+.tacticalHand { display: flex; gap: 8px; }
+.tacticalCard {
+  position: relative;
+  display: flex;
+  width: 96px;
+  height: 128px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid rgba(123, 177, 170, .45);
+  border-radius: 5px;
+  background:
+    linear-gradient(145deg, rgba(94, 157, 147, .11), transparent 36%),
+    linear-gradient(160deg, rgba(12, 25, 29, .94), rgba(5, 11, 14, .9));
+  box-shadow: inset 0 0 0 1px rgba(225, 247, 238, .035), 0 8px 18px rgba(0, 0, 0, .22);
+  color: #dceae4;
+  padding: 7px;
+  text-align: center;
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+
+.tacticalCard::before { position: absolute; inset: 5px; border: 1px solid rgba(126, 184, 174, .12); content: ''; pointer-events: none; }
+.tacticalCard:hover:not(:disabled) { border-color: rgba(232, 191, 102, .82); background: linear-gradient(145deg, rgba(113, 168, 157, .2), rgba(8, 20, 23, .94)); }
+.tacticalCard:focus-visible { outline: 2px solid #f2bd62; outline-offset: 3px; }
+.tacticalCard:disabled { cursor: not-allowed; }
+.tacticalCardEmpty { border-style: dashed; background: rgba(5, 12, 15, .48); opacity: .46; }
+.tacticalCardSelected { border: 2px solid #eabf68; background: linear-gradient(145deg, rgba(53, 130, 109, .4), rgba(9, 29, 27, .94)); box-shadow: inset 0 0 0 1px rgba(249, 227, 160, .16), 0 0 16px rgba(93, 211, 169, .22); }
+.tacticalIcon { position: relative; z-index: 1; font-size: 22px; line-height: 1; }
+.tacticalLabel { position: relative; z-index: 1; color: #f1c66e; font-family: 'Oswald', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tacticalKind { position: relative; z-index: 1; color: #9aaca6; font-family: 'Oswald', sans-serif; font-size: 8px; letter-spacing: .13em; text-transform: uppercase; }
+
+.primaryAction {
+  position: relative;
+  display: flex;
+  min-width: 150px;
+  min-height: 64px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #e8b95d;
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(34, 54, 53, .96), rgba(6, 14, 17, .98));
+  box-shadow: inset 0 0 0 1px rgba(250, 235, 188, .09), inset 0 1px 0 rgba(255, 255, 255, .08), 0 8px 22px rgba(0, 0, 0, .35);
+  color: #f4f2e9;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+
+.primaryAction::before { position: absolute; inset: 4px; border: 1px solid rgba(232, 185, 93, .28); content: ''; pointer-events: none; }
+.primaryAction:hover { border-color: #ffe09a; background: linear-gradient(145deg, rgba(54, 81, 76, .98), rgba(11, 25, 27, .98)); box-shadow: inset 0 0 0 1px rgba(250, 235, 188, .13), 0 0 18px rgba(232, 185, 93, .22); }
+.primaryAction:active { transform: scale(.98); }
+.primaryAction:focus-visible { outline: 2px solid #ffe09a; outline-offset: 3px; }
+.primaryActionLabel { position: relative; z-index: 1; font-family: 'Barlow Condensed', sans-serif; font-size: 28px; font-weight: 800; letter-spacing: .035em; line-height: 1; text-transform: uppercase; text-shadow: 0 2px 4px rgba(0, 0, 0, .7); }
+
+@media (min-width: 640px) {
+  .tacticalCard { width: 112px; height: 144px; }
+  .primaryAction { min-width: 190px; min-height: 78px; }
+  .primaryActionLabel { font-size: 34px; }
+}
+
+@media (min-width: 1024px) {
+  .tacticalCard { width: 80px; height: 112px; }
+  .tacticalIcon { font-size: 18px; }
+  .tacticalLabel { font-size: 11px; }
+  .primaryAction { min-width: 140px; min-height: 56px; }
+  .primaryActionLabel { font-size: 24px; }
 }
 
 /* ===========================================================================
@@ -230,13 +562,12 @@
 }
 
 .countLabel {
+  color: rgba(220, 235, 229, .72);
+  font-family: 'Oswald', sans-serif;
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: .13em;
   text-transform: uppercase;
-  opacity: 0.75;
-  color: #f7f5f0;
-  font-family: 'Courier Prime', monospace;
 }
 
 .countDots {
@@ -250,8 +581,8 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--count-color) 35%, transparent);
-  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--count-color) 42%, transparent);
+  background: rgba(4, 13, 15, .62);
 }
 
 .countDotActive {
@@ -295,7 +626,7 @@
 
 .situationDivider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.08);
+  background: linear-gradient(90deg, transparent, rgba(125, 178, 169, .28), transparent);
 }
 
 .situationZone {
@@ -309,20 +640,22 @@
 }
 
 .situationLabel {
+  color: #aac7bd;
+  font-family: 'Oswald', sans-serif;
   font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: .13em;
   text-transform: uppercase;
-  color: #c5a059;
-  font-family: 'Courier Prime', monospace;
 }
 
 .situationValue {
-  font-size: 18px;
-  font-weight: 700;
+  color: #f1f4ec;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
   line-height: 1.1;
-  color: #f7f5f0;
-  font-family: 'Teko', sans-serif;
+  letter-spacing: -.03em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .72);
 }
 
 /* ---------------------------------------------------------------------------
@@ -653,6 +986,16 @@
     padding: clamp(14px, 1.8dvh, 20px);
   }
 
+  .playerCard > .gamePlayerCard {
+    padding: 0;
+  }
+
+  .gamePlayerCard :global(.player-card--game) {
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+  }
+
   .playerCardContent {
     height: 100%;
     min-height: 0;
@@ -799,8 +1142,9 @@
   .areaPitcherMeta {
     align-items: stretch;
     justify-content: center;
+    height: auto;
     min-height: 72px;
-    max-height: 88px;
+    max-height: none;
   }
 
   .nextBatter {
@@ -892,7 +1236,7 @@
 
   .areaPitcherMeta {
     min-height: 60px;
-    max-height: 76px;
+    max-height: none;
   }
 
   .coreGameplay {

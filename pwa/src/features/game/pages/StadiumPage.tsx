@@ -45,7 +45,7 @@ import {
   type IntroPlayer,
 } from '@/features/game/lib/stadiumData'
 import { getAvailablePitchers } from '@/features/game/api'
-import type { GameStateWS, PlayerGameData } from '@/shared/api/types'
+import type { GameStateWS, PlayerCard, PlayerGameData } from '@/shared/api/types'
 
 // ============================================================================
 // Helpers
@@ -71,12 +71,11 @@ export function StadiumPage() {
   const [resolvedPitcher, setResolvedPitcher] = useState<PlayerGameData | null>(null)
   const [resolvedBatter, setResolvedBatter] = useState<PlayerGameData | null>(null)
   const [resolvedNextBatter, setResolvedNextBatter] = useState<PlayerGameData | null>(null)
+  const [cardsById, setCardsById] = useState<Record<string, PlayerCard>>({})
   const [selectedZone, setSelectedZone] = useState<number>(5)
   const [pitchSelectorOpen, setPitchSelectorOpen] = useState(false)
   const [selectedTacticalId, setSelectedTacticalId] = useState<string | null>(null)
   const [selectedPitch, setSelectedPitch] = useState<string>('')
-  const [hoveredPitchStat, setHoveredPitchStat] = useState<string | null>(null)
-  const [hoveredBatterStat, setHoveredBatterStat] = useState<string | null>(null)
   const [showQuit, setShowQuit] = useState(false)
   const [isQuitting, setIsQuitting] = useState(false)
   const [showRivalPitchAck, setShowRivalPitchAck] = useState(false)
@@ -168,6 +167,8 @@ export function StadiumPage() {
     return livePitcher
   }, [livePitcher, resolvedPitcher])
   const activeBatter = game?.active_batter ?? resolvedBatter ?? undefined
+  const activePitcherCard = activePitcher ? cardsById[activePitcher.id] : undefined
+  const activeBatterCard = activeBatter ? cardsById[activeBatter.id] : undefined
 
   const pitcher = useMemo(() => toPitcherSummary(activePitcher), [activePitcher])
   const batter = useMemo(() => toBatterSummary(activeBatter), [activeBatter])
@@ -180,6 +181,29 @@ export function StadiumPage() {
     () => extractTacticalHand(game, userRole).slice(0, 3),
     [game, userRole],
   )
+
+  // La API de estado en vivo sólo contiene el mínimo para resolver el turno.
+  // Conservamos la carta completa por id para que la UI de juego mantenga la
+  // paleta de franquicia, manos y posición sin duplicar esos datos en el WS.
+  useEffect(() => {
+    const ids = [...new Set([activePitcher?.id, activeBatter?.id].filter(Boolean))] as string[]
+    if (ids.length === 0) return
+
+    let active = true
+    Promise.all(ids.map((id) => getCard(id).catch(() => null))).then((cards) => {
+      if (!active) return
+      const resolved = cards.filter((card): card is PlayerCard => card !== null)
+      if (resolved.length === 0) return
+      setCardsById((current) => ({
+        ...current,
+        ...Object.fromEntries(resolved.map((card) => [card.id, card])),
+      }))
+    })
+
+    return () => {
+      active = false
+    }
+  }, [activeBatter?.id, activePitcher?.id])
 
   // La partida "arranca" visualmente cuando se cierra el modal de previa,
   // momento en el que el HUD entra desde los laterales.
@@ -402,7 +426,7 @@ export function StadiumPage() {
       {isIntroVisible ? (
         <audio ref={introAudioRef} src="/audio/playball-stadium.mp3" preload="auto" />
       ) : null}
-      <div className="pointer-events-none absolute inset-0 z-0 bg-black/55" />
+      <div className={styles.stadiumAtmosphere} />
 
       <div className="relative z-10 flex min-h-full flex-col">
         <PlayResultOverlay
@@ -555,10 +579,7 @@ export function StadiumPage() {
               >
                 <PitcherCard
                   pitcher={pitcher}
-                  role={role}
-                  hoveredStat={hoveredPitchStat}
-                  setHoveredStat={setHoveredPitchStat}
-                  onChangePitcher={handleOpenBullpen}
+                  card={activePitcherCard}
                 />
               </motion.div>
             </div>
@@ -570,7 +591,21 @@ export function StadiumPage() {
                 transition={{ duration: 0.6, ease: 'easeOut', delay: 0.18 }}
                 className="h-full w-full"
               >
-                <PitcherMetaBar pitcher={pitcher} />
+                <div className={styles.pitcherLiveInfo}>
+                  {role === 'PITCHER' && (
+                    <button
+                      type="button"
+                      onClick={handleOpenBullpen}
+                      disabled={pitcher.pitchCount < 5}
+                      className={`${styles.contextAction} ${styles.pitcherChangeAction} hidden items-center justify-center desktop:flex`}
+                    >
+                      {pitcher.pitchCount < 5
+                        ? `${5 - pitcher.pitchCount} lanz. para cambio`
+                        : 'Cambiar lanzador'}
+                    </button>
+                  )}
+                  <PitcherMetaBar pitcher={pitcher} />
+                </div>
               </motion.div>
             </div>
 
@@ -595,7 +630,7 @@ export function StadiumPage() {
                   <button
                     type="button"
                     onClick={handleIBB}
-                    className="w-full rounded border border-koshien-gold/50 bg-koshien-dark px-3 py-1.5 font-vintage text-[10px] font-bold uppercase tracking-widest text-koshien-gold transition-colors hover:bg-koshien-gold/10"
+                    className={styles.contextAction}
                   >
                     {t('game.intentional_walk')}
                   </button>
@@ -604,8 +639,8 @@ export function StadiumPage() {
 
               {role === 'BATTER' && (
                 <div className="mt-1 hidden w-full desktop:block">
-                  <div className="neon-amber border border-koshien-border bg-koshien-dark/40 px-3 py-1.5">
-                    <div className="text-center font-vintage text-[10px] uppercase text-koshien-gold">
+                  <div className={styles.contextReadout}>
+                    <div>
                       {t('game.la_picho')}
                     </div>
                   </div>
@@ -638,9 +673,7 @@ export function StadiumPage() {
               >
                 <BatterCard
                   batter={batter}
-                  role={role}
-                  hoveredStat={hoveredBatterStat}
-                  setHoveredStat={setHoveredBatterStat}
+                  card={activeBatterCard}
                 />
               </motion.div>
             </div>
@@ -706,8 +739,8 @@ export function StadiumPage() {
                       onSelect={setSelectedTacticalId}
                     />
                   </div>
-                  <div className="neon-amber border border-koshien-border bg-koshien-dark/40 p-2 desktop:hidden">
-                    <div className="text-center font-vintage text-xs uppercase text-koshien-gold sm:text-sm lg:text-[9px]">
+                  <div className={`${styles.contextReadout} ${styles.contextReadoutMobile} desktop:hidden`}>
+                    <div>
                       {t('game.la_picho')}
                     </div>
                   </div>

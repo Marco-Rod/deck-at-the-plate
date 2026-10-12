@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import type { PitchAttribute } from '@/shared/api/types'
+import styles from '../../pages/StadiumPage.module.css'
 
 interface PitchSelectorPanelProps {
   repertoire: PitchAttribute[] | null | undefined
@@ -22,9 +23,9 @@ export function PitchSelectorPanel({
     .map((p) => ({ type: p.pitch_type, velocity: p.velocity ?? 0 }))
 
   return (
-    <div className="w-full">
+    <div className={styles.pitchSelector}>
       <div
-        className={`neon-amber grid grid-cols-2 gap-1.5 rounded border border-koshien-gold/40 bg-koshien-dark p-1.5 shadow-xl ${
+        className={`${styles.pitchSelectorGrid} grid grid-cols-2 ${
           disabled ? 'pointer-events-none opacity-50' : ''
         }`}
       >
@@ -36,26 +37,19 @@ export function PitchSelectorPanel({
               type="button"
               disabled={disabled}
               aria-pressed={isSelected}
+              aria-label={`${pitch.type}${pitch.velocity > 0 ? ` ${pitch.velocity} MPH` : ''}`}
               onClick={() => onSelectPitch(pitch.type)}
-              className={`relative cursor-pointer overflow-hidden rounded border px-2 py-2 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koshien-gold disabled:cursor-not-allowed ${
-                isSelected
-                  ? 'z-10 border-koshien-gold bg-koshien-green'
-                  : 'border-koshien-border bg-koshien-dark text-koshien-cream opacity-75 hover:opacity-100'
-              }`}
+              className={`${styles.pitchOption} ${isSelected ? styles.pitchOptionSelected : ''}`}
               whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.95 }}
             >
               <span
-                className={`block font-sports text-sm font-bold leading-none ${
-                  isSelected ? 'text-koshien-gold' : 'text-koshien-chalk'
-                }`}
+                className={styles.pitchOptionType}
               >
                 {pitch.type}
               </span>
               <span
-                className={`mt-1 block font-vintage text-[10px] uppercase tracking-wider ${
-                  isSelected ? 'text-koshien-dark' : 'text-koshien-muted'
-                }`}
+                className={styles.pitchOptionVelocity}
               >
                 {pitch.velocity > 0 ? `${pitch.velocity} MPH` : '–'}
               </span>
@@ -63,7 +57,7 @@ export function PitchSelectorPanel({
           )
         })}
         {pitches.length === 0 && (
-          <div className="col-span-2 py-3 text-center font-vintage text-[10px] uppercase tracking-widest text-koshien-muted">
+          <div className={styles.pitchSelectorEmpty}>
             {t('game.no_pitches') || 'Sin lanzamientos'}
           </div>
         )}
