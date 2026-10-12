@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
+import { PlayerCard } from '@/features/cards/components/PlayerCard'
 import { CardBack } from './PlayerCardBack'
-import { PlayerCardFront } from './PlayerCardFront'
 
 const RARITY_ANTICIPATION: Record<string, number> = {
   COMMON: 100,
@@ -75,7 +75,7 @@ export function PlayerCardReveal({ card, revealed, onReveal, revealAll = false, 
           <CardBack />
         </div>
         <div className="pack-card__face pack-card__front">
-          <PlayerCardFront card={card} />
+          <PlayerCard card={card} className="pack-card__player-card" />
         </div>
       </div>
     </button>

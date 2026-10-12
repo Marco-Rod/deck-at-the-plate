@@ -39,6 +39,18 @@
 .player-card--bronze .player-card__face::after { background: repeating-linear-gradient(132deg,transparent 0 40px,rgba(233,155,82,.45) 41px 51px,transparent 52px 74px); }.player-card--silver .player-card__face::after { background: repeating-linear-gradient(90deg,transparent 0 17px,rgba(200,220,230,.28) 18px 19px); }.player-card--gold .player-card__geometry { opacity:.64; }.player-card--diamond .player-card__face::after { background: linear-gradient(135deg,transparent 0 33%,rgba(130,99,255,.7) 34% 36%,transparent 37%), repeating-linear-gradient(45deg,transparent 0 32px,rgba(82,165,255,.28) 33px 35px); }
 .player-card--compact { max-width: 156px; padding: 5px; border-radius: 10px; }.player-card--compact .player-card__header { padding: 10px 11px 0; }.player-card--compact .player-card__position { font-size: 16px; }.player-card--compact .player-card__hands { font-size: 7px; }.player-card--compact .player-card__number { margin-top: 7px; }.player-card--compact .player-card__identity h2 { font-size: 12px; }.player-card--compact .player-card__identity p { font-size: 6px; }.player-card--compact .player-card__stats { width: 74px; margin-top: 4px; }.player-card--compact .player-card__stats dt { font-size: 8px; }.player-card--compact .player-card__stats dd { font-size: 14px; }
 .player-card--showcase { max-width: 320px; }
+
+/* El frente del sobre ocupa exactamente la caja 3:4 que usa el reverso.
+   Esta regla vive fuera de @layer components para que prevalezca sobre el
+   ancho máximo predeterminado de la carta en cualquier orden de carga CSS. */
+.pack-card__front .player-card.pack-card__player-card {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  aspect-ratio: 3 / 4;
+}
+
 @keyframes player-card-shine { 0%,65% { transform:translateX(-40%); opacity:0; } 76% { opacity:.7; } 90%,100% { transform:translateX(40%); opacity:0; } }
 @container (max-width: 180px) { .player-card__header { padding: 11px 11px 0; }.player-card__position { font-size: 17px; }.player-card__hands { font-size: 7px; }.player-card__overall strong { font-size: 28px; }.player-card__overall small { font-size: 5px; }.player-card__identity p { font-size: 6px; }.player-card__stats { width: 78px; margin-top: 5px; }.player-card__stats dt { font-size: 9px; }.player-card__stats dd { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .player-card, .player-card__shine::after { animation: none; transition: none; } }

@@ -594,8 +594,14 @@
     position: relative;
     display: block;
     width: 100%;
+    padding: 0;
+    border: 0;
+    appearance: none;
+    background: transparent;
     perspective: 1200px;
-    aspect-ratio: 0.72 / 1;
+    /* Igualar el contenedor de giro con la proporción 3:4 de PlayerCard
+       evita estirar el frente dinámico al revelar el sobre. */
+    aspect-ratio: 3 / 4;
   }
 
   .pack-card__inner {
@@ -619,55 +625,21 @@
 
   .pack-card__front {
     transform: rotateY(180deg);
-    isolation: isolate;
-    overflow: hidden;
-    background: linear-gradient(160deg, rgba(18, 22, 20, 0.98), rgba(12, 16, 14, 0.99));
-    border: var(--rarity-border-width, 1px) solid
-      color-mix(in srgb, var(--rarity-color) var(--rarity-border-strength, 35%), #303733);
-    border-radius: 6px;
-    padding: 14px;
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--rarity-color) 12%, transparent),
-      inset 0 0 var(--rarity-inner-glow, 0) color-mix(in srgb, var(--rarity-color) 22%, transparent),
-      0 0 var(--rarity-glow, 0) color-mix(in srgb, var(--rarity-color) var(--rarity-glow-strength, 0%), transparent);
+    overflow: visible;
   }
 
-  /* Dos capas decorativas permiten aumentar el brillo por rareza sin alterar
-     el contenido ni revelar el nivel mientras la carta sigue cerrada. */
+  /* El brillo y el marco ahora los dibuja el frente canónico PlayerCard.
+     El reverso conserva por completo la animación del sobre. */
   .pack-card__front::before,
   .pack-card__front::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-    z-index: 0;
+    display: none;
   }
 
-  .pack-card__front > * {
-    position: relative;
-    z-index: 1;
-  }
-
-  .pack-card__front::before {
-    inset: 0;
-    border-radius: inherit;
-    background:
-      radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--rarity-color) 18%, transparent), transparent 34%),
-      radial-gradient(circle at 84% 88%, color-mix(in srgb, var(--rarity-color) 12%, transparent), transparent 38%);
-    opacity: var(--rarity-ambient-opacity, 0.25);
-  }
-
-  .pack-card__front::after {
-    inset: -35% -75%;
-    background: linear-gradient(
-      105deg,
-      transparent 37%,
-      color-mix(in srgb, var(--rarity-color) 8%, transparent) 45%,
-      color-mix(in srgb, white 68%, var(--rarity-color)) 50%,
-      color-mix(in srgb, var(--rarity-color) 12%, transparent) 55%,
-      transparent 63%
-    );
-    opacity: 0;
-    transform: translateX(-42%) rotate(5deg);
+  .pack-card__front .pack-card__player-card {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
   }
 
   /* Card back premium */
@@ -772,9 +744,6 @@
   }
 
   @media (max-width: 767px) {
-    .pack-card__front {
-      padding: 9px;
-    }
     .card-player-name {
       font-size: 9px;
     }
@@ -804,9 +773,6 @@
   }
 
   @media (min-width: 1200px) {
-    .pack-card__front {
-      padding: 14px;
-    }
   }
 
   /* Hover / active closed card */

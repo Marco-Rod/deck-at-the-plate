@@ -58,4 +58,8 @@ describe('PlayerCard', () => {
     expect(styles).toMatch(/\.player-card__number[^}]*text-align:\s*center/)
     expect(styles).toMatch(/\.player-card__identity[^}]*text-align:\s*center/)
   })
+
+  it('permite que el frente de un sobre llene la misma caja que su reverso', () => {
+    expect(styles).toMatch(/\.pack-card__front \.player-card\.pack-card__player-card\s*\{[^}]*width:\s*100%[^}]*height:\s*100%[^}]*max-width:\s*none/s)
+  })
 })
