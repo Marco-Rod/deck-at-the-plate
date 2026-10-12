@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { PlayerCard } from './PlayerCard'
+
+const styles = readFileSync(resolve(process.cwd(), 'src/features/cards/components/PlayerCard.css'), 'utf8')
 
 const pitcher = {
   id: 'card-1',
@@ -46,5 +50,12 @@ describe('PlayerCard', () => {
 
     expect(card).toHaveAttribute('aria-pressed', 'true')
     expect(onSelect).toHaveBeenCalledOnce()
+  })
+
+  it('centra dorsal e identidad para evitar desplazamientos entre tamaños', () => {
+    render(<PlayerCard card={pitcher} />)
+
+    expect(styles).toMatch(/\.player-card__number[^}]*text-align:\s*center/)
+    expect(styles).toMatch(/\.player-card__identity[^}]*text-align:\s*center/)
   })
 })

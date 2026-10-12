@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { useRosterStore, selectInventory } from '@/features/team/rosterStore'
-import { PlayerCardShowcase } from '@/features/cards/components/PlayerCardShowcase'
+import { PlayerCard } from '@/features/cards/components/PlayerCard'
 import { Spinner } from '@/shared/ui'
 
 // P se conserva mientras exista el catálogo V1 ya publicado; los siguientes
@@ -82,7 +82,7 @@ export function CardShowcasePage() {
           <div className="showcase-grid grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-7">
             {cards.map((item) => (
               <div key={item.inventory_id} className="w-full max-w-[320px]">
-                <PlayerCardShowcase card={item.card} size="md" />
+                <PlayerCard card={item.card} size="showcase" />
               </div>
             ))}
           </div>
