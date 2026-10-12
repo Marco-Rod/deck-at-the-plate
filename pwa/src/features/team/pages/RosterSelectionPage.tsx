@@ -12,6 +12,7 @@ import { Button, Spinner } from '@/shared/ui'
 import { OnlineRequiredHint } from '@/offline/OnlineRequiredHint'
 import { useOnlineStatus } from '@/offline/useOnlineStatus'
 import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
+import { ApiError } from '@/shared/api/errors'
 import { isPitcherCard } from '@/shared/lib/playerPositions'
 
 const BATTING_SPOTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
@@ -110,8 +111,8 @@ export function RosterSelectionPage() {
     }
 
     const filledSlots = Object.values(lineup).filter(Boolean)
-    if (filledSlots.length === 0) {
-      setError(t('roster.error_empty'))
+    if (filledSlots.length !== 9) {
+      setError('Debes alinear exactamente 9 bateadores para comenzar.')
       return
     }
 
@@ -128,6 +129,17 @@ export function RosterSelectionPage() {
         .map((spot) => lineup[spot])
         .filter((id): id is string => Boolean(id))
 
+      const humanRoster = config.playerPosition === 'HOME'
+        ? {
+            home_pitcher_id: effectivePitcherId || undefined,
+            home_lineup: homeLineup,
+            home_tactics_deck: deck,
+          }
+        : {
+            away_pitcher_id: effectivePitcherId || undefined,
+            away_lineup: homeLineup,
+            away_tactics_deck: deck,
+          }
       const payload = {
         home_user_id: user.userId,
         away_user_id: config.rivalId,
@@ -135,15 +147,13 @@ export function RosterSelectionPage() {
         difficulty: config.difficulty,
         total_innings: config.innings,
         player_position: config.playerPosition,
-        home_pitcher_id: effectivePitcherId || undefined,
-        home_lineup: homeLineup,
-        home_tactics_deck: deck,
+        ...humanRoster,
       }
 
       const game = await createGame(payload)
       navigate(`/game/${game.id}`)
-    } catch {
-      setError(t('roster.error_generic'))
+    } catch (error) {
+      setError(error instanceof ApiError ? error.message : t('roster.error_generic'))
     } finally {
       setSubmitting(false)
     }

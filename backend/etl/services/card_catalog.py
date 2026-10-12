@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.core.time import utcnow
 from app.engine.stuff_policy import STUFF_BASELINE
+from app.engine.lineup_builder import FIELD_SLOT_ORDER, build_batting_lineup
 from app.models import (
     CardCatalog,
     CardEdition,
@@ -69,6 +70,18 @@ from etl.validators.catalog_gameplay import (
 logger = logging.getLogger("etl.services.card_catalog")
 
 _CARD_STATUSES = CardCatalog.STATUSES
+
+# La API MLB usa códigos numéricos en el roster activo. Para una edición BASE,
+# el rol de ese snapshot es más preciso que la posición global del jugador.
+_ROSTER_POSITION_CODES = {
+    "1": "P", "2": "C", "3": "1B", "4": "2B", "5": "3B",
+    "6": "SS", "7": "LF", "8": "CF", "9": "RF", "10": "DH",
+}
+_COVERAGE_DONORS = {
+    "1B": ("3B", "DH"), "2B": ("SS", "3B"), "3B": ("1B", "2B", "SS", "DH"),
+    "SS": ("2B", "3B"), "LF": ("CF", "RF"), "CF": ("LF", "RF"),
+    "RF": ("LF", "CF"),
+}
 
 
 def _new_id() -> str:
@@ -260,6 +273,9 @@ def publish_card_catalog(
     jersey_numbers = _jersey_numbers_for_catalog(
         db, season=season, as_of_date=data_end_date
     )
+    roster_positions = _roster_positions_for_catalog(
+        db, season=season, as_of_date=data_end_date
+    )
 
     rows_to_insert: list[PlayerCardModel] = []
     seen_players: set[str] = set()
@@ -311,11 +327,14 @@ def publish_card_catalog(
             rarity=rarity,
             pitcher_stats=pitcher_stats_by_season.get(profile.player_season_id),
             jersey_number=jersey_numbers.get((player.id, game_team)),
+            roster_position=roster_positions.get((player.id, game_team)),
         )
         if payload is None:
             skipped_unresolved += 1
             continue
         rows_to_insert.append(payload)
+
+    _balance_cpu_roster_positions(rows_to_insert)
 
     # ------ VALIDATING: gates de calidad (§52) --------------------------
     issues = eligibility_failures + rarity_failures + _validate_rows(rows_to_insert)
@@ -720,6 +739,63 @@ def _jersey_numbers_for_catalog(
     return numbers
 
 
+def _roster_positions_for_catalog(
+    db: Session, *, season: int, as_of_date: date | None
+) -> dict[tuple[str, str], str]:
+    """Posición del roster activo, normalizada al vocabulario GAME."""
+    query = (
+        db.query(
+            SourceTeamRosterMember.player_id,
+            SourceTeamGameTeamMapping.team_id,
+            SourceTeamRosterMember.position,
+            SourceTeamRosterSnapshot.as_of_date,
+        )
+        .join(SourceTeamRosterSnapshot, SourceTeamRosterMember.roster_snapshot_id == SourceTeamRosterSnapshot.id)
+        .join(SourceTeamGameTeamMapping, SourceTeamGameTeamMapping.source_team_id == SourceTeamRosterSnapshot.source_team_id)
+        .filter(SourceTeamRosterSnapshot.season == season)
+        .filter(SourceTeamRosterSnapshot.roster_type == "ACTIVE")
+        .filter(SourceTeamGameTeamMapping.valid_to.is_(None))
+    )
+    if as_of_date is not None:
+        query = query.filter(SourceTeamRosterSnapshot.as_of_date <= as_of_date)
+    positions: dict[tuple[str, str], str] = {}
+    for player_id, team_id, source_position, _ in query.order_by(SourceTeamRosterSnapshot.as_of_date.desc()).all():
+        normalized = _ROSTER_POSITION_CODES.get(str(source_position or "").strip())
+        if normalized:
+            positions.setdefault((player_id, team_id), normalized)
+    return positions
+
+
+def _balance_cpu_roster_positions(cards: list[PlayerCardModel]) -> None:
+    """Cubre roles de juego ausentes con suplentes compatibles del mismo equipo.
+
+    Solo opera cuando el snapshot no trae un rol de campo y nunca usa pitchers.
+    Es un fallback V1 para que las 30 franquicias BASE sean jugables desde la
+    primera corrida; el gate posterior continúa rechazando cualquier caso que
+    no pueda resolver de forma conservadora.
+    """
+    by_team: dict[str, list[PlayerCardModel]] = {}
+    for card in cards:
+        if card.team_id:
+            by_team.setdefault(card.team_id, []).append(card)
+    for team_cards in by_team.values():
+        for required in FIELD_SLOT_ORDER:
+            if any(card.position == required and card.is_batter for card in team_cards):
+                continue
+            donors = _COVERAGE_DONORS.get(required, ())
+            candidates = [
+                card for card in team_cards
+                if card.is_batter and card.position in donors
+                and sum(1 for peer in team_cards if peer.position == card.position and peer.is_batter) > 1
+            ]
+            if candidates:
+                min(candidates, key=lambda card: (card.overall, card.id)).position = required
+        # No se inventa una alineación: si no quedó completa, el gate de
+        # promoción la reportará junto con la franquicia afectada.
+        if build_batting_lineup([card for card in team_cards if card.is_batter]) is None:
+            logger.warning("roster CPU sin cobertura suficiente para equipo=%s", team_cards[0].team_id)
+
+
 _RATING_FIELDS = (
     "contact_rating",
     "power_rating",
@@ -851,6 +927,7 @@ def _card_from_profile(
     rarity=None,
     pitcher_stats: PitcherSeasonStats | None = None,
     jersey_number: str | None = None,
+    roster_position: str | None = None,
 ) -> PlayerCardModel | None:
     source = rating_profile if rating_profile is not None else profile
     values = {field: getattr(source, field) for field in _RATING_FIELDS}
@@ -863,7 +940,7 @@ def _card_from_profile(
         and (values["power_rating"] or 0) > 0
         and (values["contact_rating"] or 0) > 0
     )
-    position = player.primary_position or "UT"
+    position = roster_position or player.primary_position or "UT"
     if is_two_way:
         position = "TWP" if position in ("SP", "RP", "P") else position
     elif position in PITCHER_POSITIONS:
