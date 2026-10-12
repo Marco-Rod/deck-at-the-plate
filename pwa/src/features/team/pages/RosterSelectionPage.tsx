@@ -7,11 +7,12 @@ import { useRosterStore, selectInventory } from '@/features/team/rosterStore'
 import { useLobbyStore } from '@/features/lobby/store'
 import { createGame } from '@/features/lobby/api'
 import { bestCardFor, findCard, findFreeSpot } from '@/features/team/lib/cardHelpers'
+import { PlayerCard } from '@/features/cards/components/PlayerCard'
 import { Button, Spinner } from '@/shared/ui'
 import { OnlineRequiredHint } from '@/offline/OnlineRequiredHint'
 import { useOnlineStatus } from '@/offline/useOnlineStatus'
 import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
-import { cardFranchiseLabel, isPitcherCard } from '@/shared/lib/playerPositions'
+import { isPitcherCard } from '@/shared/lib/playerPositions'
 
 const BATTING_SPOTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 
@@ -211,7 +212,7 @@ export function RosterSelectionPage() {
       </section>
 
       <section className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between">
           <h2 className="font-sports text-xl font-bold uppercase tracking-wide text-koshien-chalk">
             {t('roster.pick_lineup')}
           </h2>
@@ -223,57 +224,36 @@ export function RosterSelectionPage() {
             {t('team.auto_lineup') || 'Auto Alinear'}
           </Button>
         </div>
-        <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
           {batters.map((item) => {
             const inLineup = Object.values(lineup).includes(item.card.id)
             const spot = Object.entries(lineup).find((entry) => entry[1] === item.card.id)?.[0]
             return (
-              <button
+              <div
                 key={item.inventory_id}
-                type="button"
-                aria-pressed={inLineup}
-                onClick={() => {
-                  if (inLineup && spot) {
-                    const next = { ...lineup }
-                    delete next[spot]
-                    setLineup(next)
-                  } else {
-                    const freeSpot = findFreeSpot(lineup, BATTING_SPOTS)
-                    if (freeSpot) assign(freeSpot, item.card)
-                  }
-                }}
-                className={`w-full rounded-lg border-2 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koshien-gold ${
-                  inLineup
-                    ? 'border-koshien-gold bg-koshien-gold/20'
-                    : 'border-koshien-border bg-koshien-dark/60 hover:border-koshien-gold/50'
-                }`}
+                className="flex flex-col items-center gap-2"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
-                    <div className="font-sports text-sm font-bold text-koshien-chalk">
-                      {item.card.name}
-                    </div>
-                    <div className="font-vintage text-xs text-koshien-cream/60">
-                      {cardFranchiseLabel(item.card)} • {item.card.position} • #{item.card.number}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <div className="font-sports text-sm font-bold text-koshien-gold">
-                        {item.card.overall}
-                      </div>
-                      <div className="font-vintage text-xs text-koshien-cream/60">OVR</div>
-                    </div>
-                    {inLineup && (
-                      <div className="rounded-lg bg-koshien-gold/30 px-2 py-1">
-                        <div className="font-sports text-xs font-bold text-koshien-gold">
-                          SPOT {spot}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </button>
+                <PlayerCard
+                  card={item.card}
+                  size="compact"
+                  selected={inLineup}
+                  onSelect={() => {
+                    if (inLineup && spot) {
+                      const next = { ...lineup }
+                      delete next[spot]
+                      setLineup(next)
+                    } else {
+                      const freeSpot = findFreeSpot(lineup, BATTING_SPOTS)
+                      if (freeSpot) assign(freeSpot, item.card)
+                    }
+                  }}
+                />
+                {inLineup && (
+                  <span className="rounded-lg bg-koshien-gold/30 px-2 py-1 font-sports text-xs font-bold text-koshien-gold">
+                    SPOT {spot}
+                  </span>
+                )}
+              </div>
             )
           })}
         </div>
@@ -291,27 +271,13 @@ export function RosterSelectionPage() {
             {pitchers.map((item) => {
               const isSelected = effectivePitcherId === item.card.id
               return (
-                <button
+                <PlayerCard
                   key={item.inventory_id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedPitcherId(item.card.id)}
-                  className={`rounded-lg border-2 p-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koshien-gold ${
-                    isSelected
-                      ? 'border-koshien-gold bg-koshien-gold/20'
-                      : 'border-koshien-border bg-koshien-dark/60 hover:border-koshien-gold/50'
-                  }`}
-                >
-                  <div className="font-sports text-sm font-bold text-koshien-chalk">
-                    {item.card.name}
-                  </div>
-                  <div className="font-vintage text-xs text-koshien-cream/60">
-                    {item.card.position}
-                  </div>
-                  <div className="font-sports text-xs text-koshien-gold">
-                    {item.card.overall} OVR
-                  </div>
-                </button>
+                  card={item.card}
+                  size="compact"
+                  selected={isSelected}
+                  onSelect={() => setSelectedPitcherId(item.card.id)}
+                />
               )
             })}
           </div>
