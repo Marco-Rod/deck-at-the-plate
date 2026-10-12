@@ -5,17 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { useTeamStore, selectTeam } from '@/features/team/store'
 import { useRosterStore, selectInventory, selectLineup } from '@/features/team/rosterStore'
 import { bestCardFor } from '@/features/team/lib/cardHelpers'
+import { PlayerCard as PlayerCardComponent } from '@/features/cards/components/PlayerCard'
 import { Button, Spinner } from '@/shared/ui'
 import type { PlayerCard } from '@/shared/api/types'
 import { isPitcherCard } from '@/shared/lib/playerPositions'
-
-const RARITY_BORDER: Record<string, string> = {
-  COMMON: 'border-slate-400',
-  BRONZE: 'border-[#cd7f32]',
-  SILVER: 'border-[#c0c0c0]',
-  GOLD: 'border-koshien-gold',
-  DIAMOND: 'border-[#4fd9ff]',
-}
 
 interface FieldSlot {
   id: string
@@ -318,7 +311,7 @@ export function MyTeamPage() {
             </h2>
           </div>
 
-          <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
+          <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1">
             {availableForSelectedSlot.length === 0 ? (
               <p className="py-8 text-center font-vintage text-xs text-koshien-cream/70">
                 {t('team.no_candidates', { pos: activeSlot })}
@@ -366,37 +359,12 @@ function CandidateRow({
   selected: boolean
   onSelect: () => void
 }) {
-  const { t } = useTranslation()
-  const rarity = card.rarity?.toUpperCase() ?? 'COMMON'
-  const border = RARITY_BORDER[rarity] ?? 'border-slate-400'
-
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={`flex w-full items-center gap-2 rounded border border-l-4 px-2 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koshien-gold ${
-        selected
-          ? 'border-koshien-gold bg-koshien-green'
-          : `${border} bg-koshien-dark/60 hover:bg-koshien-green/40`
-      }`}
-    >
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-sports text-base font-bold uppercase leading-tight text-koshien-chalk">
-          {card.name}
-        </div>
-        <div className="font-vintage text-[9px] uppercase tracking-widest text-koshien-cream/70">
-          {card.position} • #{card.number} • {t('card.power')} {card.power} • {t('card.contact')}{' '}
-          {card.contact}
-        </div>
-      </div>
-      <div className="flex flex-shrink-0 flex-col items-center rounded border border-koshien-border bg-koshien-green/50 px-1.5 py-0.5">
-        <span className="font-sports text-base font-bold leading-none text-koshien-gold">
-          {card.overall}
-        </span>
-        <span className="font-vintage text-[7px] uppercase text-koshien-cream/60">OVR</span>
-      </div>
-      {selected ? <span className="flex-shrink-0 font-sports text-base text-koshien-gold">✓</span> : null}
-    </button>
+    <PlayerCardComponent
+      card={card}
+      size="compact"
+      selected={selected}
+      onSelect={onSelect}
+    />
   )
 }
