@@ -13,12 +13,6 @@ interface GameMetadata {
   lastInning: number
 }
 
-interface GameSessionData {
-  gameId: string
-  userId: string
-  timestamp: number
-}
-
 const SENSITIVE_STATE_KEYS = ['current_pitch']
 
 function sanitizePersistedState(stateData: Record<string, unknown>): Record<string, unknown> {
@@ -143,22 +137,6 @@ export async function clearPersistedGameState(): Promise<void> {
     localStorage.removeItem(GAME_METADATA_KEY)
   } catch (err) {
     console.error('[PERSISTENCE] Error limpiando gameState:', err)
-  }
-}
-
-export function saveGameSession(gameId: string, userId: string): void {
-  const session: GameSessionData = { gameId, userId, timestamp: Date.now() }
-  localStorage.setItem(GAME_SESSION_KEY, JSON.stringify(session))
-}
-
-export function getGameSession(): GameSessionData | null {
-  try {
-    const stored = localStorage.getItem(GAME_SESSION_KEY)
-    if (!stored) return null
-    return JSON.parse(stored) as GameSessionData
-  } catch (err) {
-    console.error('[GameRecovery] Error al recuperar sesión:', err)
-    return null
   }
 }
 

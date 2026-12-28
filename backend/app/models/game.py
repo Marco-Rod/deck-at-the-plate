@@ -1,4 +1,5 @@
-from sqlalchemy import Column, String, Integer, Boolean, JSON, ForeignKey
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String
+from app.core.time import utcnow
 from app.database import Base
 
 
@@ -16,6 +17,11 @@ class GameSession(Base):
     score_home = Column(Integer, default=0)
     score_away = Column(Integer, default=0)
     state_data = Column(JSON, nullable=True)
+
+    # Última actividad: decide qué partida pendiente se ofrece retomar.
+    # NULL en las partidas anteriores a la migración 0045.
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     # --- Provenance (GAMEPLAY-PROVENANCE-001) --------------------------
     # Snapshot inmutable tomado UNA vez en create(). Nunca se relee el
