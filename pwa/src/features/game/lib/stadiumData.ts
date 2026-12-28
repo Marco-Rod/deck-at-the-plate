@@ -142,3 +142,16 @@ export function extractNextBatterId(state: GameStateWS | null): string | null {
 export function toIntroPlayer(card: PlayerCard): IntroPlayer {
   return { name: card.name, number: card.number, overall: card.overall, position: card.position }
 }
+
+export interface PendingPitcherChange {
+  old_pitcher_id?: string
+  new_pitcher_id?: string
+}
+
+/** Cambio de pitcher de la CPU que el jugador aún debe confirmar, si lo hay. */
+export function getPendingPitcherChange(
+  stateData: Record<string, unknown> | undefined,
+): PendingPitcherChange | null {
+  if (!stateData?.awaiting_pitcher_change_acknowledgment) return null
+  return (stateData.pending_pitcher_change as PendingPitcherChange | null | undefined) ?? {}
+}

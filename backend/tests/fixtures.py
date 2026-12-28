@@ -43,10 +43,11 @@ import app.models  # noqa: F401
 #
 # SCHEMA_HEAD sí se mueve: 0041 → 0042 (003B-6A, columna player_cards.stuff),
 # 0042 → 0043 (GAMEPLAY-PROVENANCE-001, columnas de provenance en game_sessions)
-# y ahora 0043 → 0044 (RUNTIME TELEMETRY P5-A, game_event_logs.sequence_no). El
+# 0043 → 0044 (RUNTIME TELEMETRY P5-A, game_event_logs.sequence_no) y ahora
+# 0044 → 0045 (fechas de game_sessions para retomar la partida pendiente). El
 # esquema es el contenedor; los mecanismos congelados son los de ENGINE_BUILD.
 BASELINE_COMMIT = "4ee14a8"
-SCHEMA_HEAD = "0044"
+SCHEMA_HEAD = "0045"
 
 START = dt.date(2026, 8, 25)
 END = dt.date(2026, 9, 2)

@@ -3,19 +3,23 @@ Router: Gestión de Sesión de Juego 1v1
 ========================================
 Endpoints para crear y consultar sesiones de juego:
   - POST /create        → Crea una nueva sesión e inicializa todo el estado del partido.
+  - GET  /pending       → Retorna la partida sin terminar más reciente del usuario, o null.
   - GET  /{game_id}     → Retorna el estado sanitizado (Fog of War aplicado según el rol del usuario).
 """
 import logging
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models import GameSession
 from app.schemas import CreateGameRequest, GameSessionResponse
 from app.auth import get_current_user
 
 from app.engine.fog_of_war import sanitize_state_for_player
 from app.repositories import (
-    get_card_by_id,
+    find_pending_game,
     get_game_by_id,
 )
 from app.services.game_session_service import GameSessionService
@@ -23,6 +27,35 @@ from app.services.game_session_service import GameSessionService
 router = APIRouter(prefix="/api/v1/games", tags=["Gestión de Sesión 1v1"])
 
 logger = logging.getLogger(__name__)
+
+
+def _build_session_response(game: GameSession, user_id: str) -> GameSessionResponse:
+    """Estado de la partida visto por ``user_id``, con Fog of War aplicado."""
+    sanitized_state = sanitize_state_for_player(
+        state_data=game.state_data,
+        requesting_user_id=user_id,
+        home_user_id=game.home_user_id,
+        away_user_id=game.away_user_id,
+        is_top_inning=game.is_top_inning,
+    )
+
+    return GameSessionResponse(
+        id=game.id,
+        home_user_id=game.home_user_id,
+        away_user_id=game.away_user_id,
+        current_inning=game.current_inning,
+        is_top_inning=game.is_top_inning,
+        outs=game.outs,
+        balls=game.balls,
+        strikes=game.strikes,
+        score_home=game.score_home,
+        score_away=game.score_away,
+        state_data={
+            **sanitized_state,
+            "user_role": "HOME" if user_id == game.home_user_id else "AWAY",
+        },
+    )
+
 
 @router.post("/create", response_model=GameSessionResponse, status_code=status.HTTP_201_CREATED, summary="Iniciar nueva partida 1v1")
 def create_game_session(
@@ -45,6 +78,20 @@ def create_game_session(
         )
 
     return GameSessionService.create(db, payload)
+
+# Declarada antes de "/{game_id}": si no, "pending" se leería como un id.
+@router.get("/pending", response_model=Optional[GameSessionResponse], summary="Obtener la partida pendiente del usuario")
+def get_pending_game_session(
+    db: Session = Depends(get_db),
+    current_user_id: str = Depends(get_current_user),
+):
+    """
+    Retorna la partida sin terminar más reciente del usuario autenticado, o
+    ``null`` si no tiene ninguna. Permite retomarla tras volver a iniciar sesión.
+    """
+    game = find_pending_game(db, current_user_id)
+    return _build_session_response(game, current_user_id) if game else None
+
 
 @router.get("/{game_id}", response_model=GameSessionResponse, summary="Obtener estado sanitizado de la partida")
 def get_game_session(
@@ -73,34 +120,7 @@ def get_game_session(
             detail="No tienes acceso a esta partida."
         )
 
-    state = dict(game.state_data or {})
-    active_pitcher_id = state.get("active_pitcher")
-    active_pitcher = get_card_by_id(db, active_pitcher_id)
-
-    sanitized_state = sanitize_state_for_player(
-        state_data=game.state_data,
-        requesting_user_id=current_user_id,
-        home_user_id=game.home_user_id,
-        away_user_id=game.away_user_id,
-        is_top_inning=game.is_top_inning
-    )
-
-    return GameSessionResponse(
-        id=game.id,
-        home_user_id=game.home_user_id,
-        away_user_id=game.away_user_id,
-        current_inning=game.current_inning,
-        is_top_inning=game.is_top_inning,
-        outs=game.outs,
-        balls=game.balls,
-        strikes=game.strikes,
-        score_home=game.score_home,
-        score_away=game.score_away,
-        state_data={
-            **sanitized_state,
-            "user_role": "HOME" if current_user_id == game.home_user_id else "AWAY",
-        }
-    )
+    return _build_session_response(game, current_user_id)
 
 
 @router.get("/{game_id}/box-score", summary="Obtener box score de la partida")

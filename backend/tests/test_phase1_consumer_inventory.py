@@ -63,6 +63,7 @@ EXPECTED_ROUTES = {
     ("/api/v1/shop/open-pack", "POST"),
     # games → sesión 1v1
     ("/api/v1/games/create", "POST"),
+    ("/api/v1/games/pending", "GET"),
     ("/api/v1/games/{game_id}", "GET"),
     ("/api/v1/games/{game_id}/box-score", "GET"),
     ("/api/v1/games/{game_id}/player/{player_id}/stats", "GET"),

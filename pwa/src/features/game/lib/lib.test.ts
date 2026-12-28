@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeEventName } from './eventNormalizer'
+import { getPendingPitcherChange } from './stadiumData'
 import { parseStateData } from './state'
 
 describe('normalizeEventName', () => {
@@ -89,5 +90,27 @@ describe('parseStateData', () => {
     expect(state.runners).toEqual({ b1: null, b2: null, b3: null })
     expect(state.totalInnings).toBe(9)
     expect(state.userRole).toBe('AWAY')
+  })
+})
+
+describe('getPendingPitcherChange', () => {
+  it('devuelve el cambio que falta confirmar', () => {
+    const change = { old_pitcher_id: 'p1', new_pitcher_id: 'p2' }
+    expect(
+      getPendingPitcherChange({
+        awaiting_pitcher_change_acknowledgment: true,
+        pending_pitcher_change: change,
+      }),
+    ).toEqual(change)
+  })
+
+  it('devuelve null si no hay cambio o ya se confirmó', () => {
+    expect(getPendingPitcherChange(undefined)).toBeNull()
+    expect(
+      getPendingPitcherChange({
+        awaiting_pitcher_change_acknowledgment: false,
+        pending_pitcher_change: null,
+      }),
+    ).toBeNull()
   })
 })

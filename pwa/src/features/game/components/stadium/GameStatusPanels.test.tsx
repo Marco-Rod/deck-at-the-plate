@@ -31,7 +31,7 @@ describe('GameStatusPanels', () => {
     const onQuit = vi.fn()
     render(<Header homeTeamName="Tigres" isConnected onQuit={onQuit} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finalizar partida' }))
+    fireEvent.click(screen.getByRole('button', { name: /quit_title|SALIR DEL PARTIDO|LEAVE MATCH/ }))
 
     expect(onQuit).toHaveBeenCalledOnce()
   })

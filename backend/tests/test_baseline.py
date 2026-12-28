@@ -4,7 +4,7 @@ Gate de cierre: "un entorno donde una misma seed/fixture produzca el mismo
 escenario base" y "no cambiar reglas durante la auditoría". Este módulo
 verifica que:
 
-    1. El esquema sigue siendo alembic head (``0043``).
+    1. El esquema sigue siendo alembic head (``0045``).
     2. El ancla histórica de CALIBRATED-BASELINE-v1 sigue congelada, y el
        build/rules del runtime se gestionan por separado.
     3. Cada escenario canónico F01..F08 es reproducible (dos builds idénticos).
@@ -94,12 +94,12 @@ def _alembic_heads(versions_dir: Path) -> set[str]:
     return revisions - parents
 
 
-def test_schema_head_congelado_es_0044():
-    # 0044 = 0044_game_event_sequence (RUNTIME TELEMETRY P5-A, sequence_no en
-    # game_event_logs). Único head: la cadena de down_revision sigue lineal.
+def test_schema_head_congelado_es_0045():
+    # 0045 = 0045_game_session_timestamps (created_at/updated_at en
+    # game_sessions, para retomar la partida pendiente). Único head: la cadena de down_revision sigue lineal.
     versions_dir = Path(__file__).resolve().parent.parent / "alembic" / "versions"
     heads = _alembic_heads(versions_dir)
-    assert heads == {"0044"}, f"heads inesperados: {heads}"
+    assert heads == {"0045"}, f"heads inesperados: {heads}"
 
 
 def test_ancla_historica_de_calibrated_baseline_v1_no_se_mueve():

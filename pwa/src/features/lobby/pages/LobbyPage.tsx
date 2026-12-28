@@ -7,6 +7,7 @@ import { useAuthStore, selectUser } from '@/features/auth/store'
 import { useTeamStore, selectTeam } from '@/features/team/store'
 import { getCpuTeams, getTeamStats } from '@/features/team/api'
 import { useLobbyStore } from '@/features/lobby/store'
+import { PendingGameCard } from '@/features/lobby/components/PendingGameCard'
 import { resetSessionStores } from '@/shared/lib/sessionCleanup'
 import { FranchiseCarousel } from '@/features/onboarding/components/FranchiseCarousel'
 import { Button } from '@/shared/ui'
@@ -159,6 +160,8 @@ export function LobbyPage() {
           </motion.button>
         </div>
       </header>
+
+      <PendingGameCard />
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-3 py-2 sm:gap-4 sm:py-3 lg:flex-row lg:items-stretch">
         {/* PANEL IZQUIERDO: MI CLUB / PREPARACIÓN */}

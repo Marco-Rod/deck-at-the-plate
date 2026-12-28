@@ -37,6 +37,7 @@ import {
   extractLineupIds,
   extractNextBatterId,
   extractTacticalHand,
+  getPendingPitcherChange,
   resolveRole,
   toBatterSummary,
   toGamePlayer,
@@ -44,7 +45,7 @@ import {
   toPitcherSummary,
   type IntroPlayer,
 } from '@/features/game/lib/stadiumData'
-import { getAvailablePitchers } from '@/features/game/api'
+import { acknowledgePitcherChange, getAvailablePitchers } from '@/features/game/api'
 import type { GameStateWS, PlayerCard, PlayerGameData } from '@/shared/api/types'
 
 // ============================================================================
@@ -114,6 +115,30 @@ export function StadiumPage() {
     sendChangePitcher,
     sendAcknowledgePitcherChange,
   } = useGameSocket(gameId, {
+    onInit: (payload) => {
+      // Al retomar, el aviso PITCHER_CHANGED ya se emitió y no se repite, pero el
+      // servidor bloquea el juego hasta confirmarlo: se reconstruye del estado.
+      const pending = getPendingPitcherChange(payload.state_data)
+      if (!pending || showRivalPitchAck) return
+      const load = (id?: string) =>
+        id
+          ? getCard(id)
+              .then((card) => toGamePlayer(card, 'PITCHER'))
+              .catch(() => null)
+          : Promise.resolve(null)
+      void Promise.all([load(pending.old_pitcher_id), load(pending.new_pitcher_id)]).then(
+        ([oldPitcher, newPitcher]) => {
+          if (oldPitcher && newPitcher) {
+            setRivalPitchData({ oldPitcher, newPitcher })
+            setShowRivalPitchAck(true)
+          } else {
+            // Sin ambas cartas el aviso no se puede mostrar: se confirma para no
+            // dejar la partida bloqueada.
+            void acknowledgePitcherChange(gameId).catch(() => undefined)
+          }
+        },
+      )
+    },
     onPlayResolved: (payload, previousGame) => {
       setDeferredGame(previousGame)
       const event = 'event' in payload ? payload.event : ''
@@ -153,6 +178,9 @@ export function StadiumPage() {
   const userRole: 'HOME' | 'AWAY' = game?.userRole ?? 'HOME'
   const isTopInning = game?.isTopInning ?? true
   const role = resolveRole(userRole, isTopInning)
+  const rivalTeamName = game?.rivalTeamName ?? 'CPU'
+  const [homeTeamName, awayTeamName] =
+    userRole === 'HOME' ? [userTeamName, rivalTeamName] : [rivalTeamName, userTeamName]
 
   // Deferred: durante el overlay de resultado mostramos el estado previo.
   const displayedGame = modalResult && deferredGame ? deferredGame : game
@@ -479,8 +507,8 @@ export function StadiumPage() {
             winnerMessage={game.winnerMessage}
             homeScore={game.homeScore}
             awayScore={game.awayScore}
-            homeTeamName={userTeamName}
-            awayTeamName={game.rivalTeamName ?? 'RIVAL'}
+            homeTeamName={homeTeamName}
+            awayTeamName={awayTeamName}
             userRole={userRole}
             onReturnToLobby={handleReturnToLobby}
           />
@@ -541,8 +569,8 @@ export function StadiumPage() {
                 className="h-full"
               >
                 <Scoreboard
-                  homeTeamName={userTeamName}
-                  awayTeamName={game?.rivalTeamName ?? 'CPU'}
+                  homeTeamName={homeTeamName}
+                  awayTeamName={awayTeamName}
                   homeScore={displayedGame?.homeScore ?? 0}
                   awayScore={displayedGame?.awayScore ?? 0}
                 />

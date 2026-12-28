@@ -36,9 +36,9 @@ export function Header({ homeTeamName, isConnected, onQuit }: HeaderProps) {
           whileTap={{ scale: 0.95 }}
           onClick={onQuit}
           className={styles.quitButton}
-          aria-label="Finalizar partida"
+          aria-label={t('game.quit_title')}
         >
-          <span className="text-xs sm:text-sm lg:text-xs">🎬 FINALIZAR</span>
+          <span className="text-xs sm:text-sm lg:text-xs">🎬 {t('game.quit_button')}</span>
         </motion.button>
       </div>
     </motion.div>
