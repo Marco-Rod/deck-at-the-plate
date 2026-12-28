@@ -331,6 +331,80 @@
 .contextReadout { border-color: rgba(111, 170, 158, .45); color: #bad4ca; }
 .contextReadoutMobile { padding: 8px; }
 
+/* Modal de bullpen: conserva las fichas compactas del flujo de cambio, pero
+   adopta el material oscuro y los bordes técnicos del estadio. */
+.pitcherModalSurface {
+  overflow: hidden;
+  border: 1px solid rgba(112, 167, 159, .55);
+  border-radius: 9px;
+  background:
+    linear-gradient(115deg, rgba(78, 151, 137, .09), transparent 34%),
+    linear-gradient(145deg, rgba(13, 27, 31, .98), rgba(5, 12, 15, .98));
+  box-shadow: inset 0 0 0 1px rgba(226, 247, 238, .05), 0 24px 60px rgba(0, 0, 0, .56);
+}
+
+.pitcherModalHeader { border-bottom: 1px solid rgba(119, 174, 165, .24); }
+.pitcherModalTitle { margin: 0; color: #edf4ee; font-family: 'Oswald', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.pitcherModalClose { color: #c8dcd4; font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 700; line-height: 1; transition: color .15s ease; }
+.pitcherModalClose:hover { color: #f2c36c; }
+.pitcherModalClose:focus-visible { outline: 2px solid #f2c36c; outline-offset: 3px; }
+.pitcherModalClose:disabled { opacity: .45; }
+.pitcherModalBody > :first-child { border-bottom: 1px solid rgba(119, 174, 165, .19); }
+.pitcherModalLabel { margin: 0 0 8px; color: #aac9be; font-family: 'Oswald', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.pitcherSelectionEmpty { display: flex; height: 80px; align-items: center; justify-content: center; border: 1px dashed rgba(121, 170, 161, .32); border-radius: 4px; background: rgba(5, 13, 16, .46); color: #92a9a1; font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: .08em; }
+
+.miniPitcherCard {
+  border: 1px solid rgba(115, 169, 160, .38);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(25, 54, 55, .72), rgba(5, 14, 17, .82));
+  box-shadow: inset 0 0 0 1px rgba(226, 247, 238, .035);
+  padding: 10px 12px;
+}
+
+.miniPitcherCardDimmed { border-color: rgba(108, 135, 130, .28); opacity: .68; }
+.miniPitcherCardSelected { border-color: rgba(239, 191, 102, .82); background: linear-gradient(145deg, rgba(50, 116, 99, .48), rgba(7, 30, 29, .88)); box-shadow: inset 0 0 0 1px rgba(250, 226, 160, .13), 0 0 13px rgba(86, 207, 164, .15); }
+
+.bullpenGrid { gap: 8px; }
+.bullpenPitcher {
+  position: relative;
+  border: 1px solid rgba(112, 163, 155, .35);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(16, 35, 39, .94), rgba(5, 13, 16, .9));
+  box-shadow: inset 0 0 0 1px rgba(228, 247, 239, .03);
+  color: #e7eee9;
+  padding: 10px 12px;
+  text-align: left;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+
+.bullpenPitcher:hover:not(:disabled) { border-color: rgba(235, 192, 105, .78); background: linear-gradient(145deg, rgba(31, 64, 62, .96), rgba(7, 19, 22, .94)); }
+.bullpenPitcher:focus-visible { outline: 2px solid #f2c36c; outline-offset: 3px; }
+.bullpenPitcherUsed { cursor: not-allowed; border-color: rgba(99, 123, 119, .18); background: rgba(5, 12, 15, .5); opacity: .45; }
+.bullpenPitcherSelected { border-color: #eabf68; background: linear-gradient(145deg, rgba(50, 121, 103, .55), rgba(8, 35, 33, .94)); box-shadow: inset 0 0 0 1px rgba(246, 223, 159, .13), 0 0 13px rgba(89, 204, 164, .17); }
+
+.pitcherModalFooter { border-top: 1px solid rgba(119, 174, 165, .24); }
+.pitcherModalCancel,
+.pitcherModalConfirm {
+  border-radius: 4px;
+  font-family: 'Oswald', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  padding: 8px 16px;
+  text-transform: uppercase;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.pitcherModalCancel { border: 1px solid rgba(135, 183, 175, .48); background: rgba(8, 20, 23, .7); color: #bdd2ca; }
+.pitcherModalCancel:hover { border-color: #d8ebe2; background: rgba(35, 64, 60, .72); }
+.pitcherModalConfirm { border: 1px solid #e9bd68; background: linear-gradient(145deg, rgba(54, 88, 80, .98), rgba(13, 32, 32, .98)); color: #f4f1e6; box-shadow: inset 0 0 0 1px rgba(255, 239, 185, .1); }
+.pitcherModalConfirm:hover:not(:disabled) { border-color: #ffe19a; box-shadow: 0 0 14px rgba(233, 189, 104, .2); }
+.pitcherModalConfirm:disabled,
+.pitcherModalCancel:disabled { cursor: not-allowed; opacity: .42; }
+
+@media (min-width: 768px) {
+  .pitcherModalBody > :first-child { border-right: 1px solid rgba(119, 174, 165, .19); border-bottom: 0; }
+}
+
 .strikeZoneBox {
   width: 100%;
   justify-self: center;

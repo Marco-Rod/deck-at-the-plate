@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import type { PlayerGameData } from '@/shared/api/types'
 import { useDialogFocus } from '@/shared/ui/useDialogFocus'
+import styles from '../../pages/StadiumPage.module.css'
 
 interface BullpenPitcher extends PlayerGameData {
   already_used?: boolean
@@ -89,10 +90,10 @@ export function ChangePitcherModal({
               aria-modal="true"
               aria-labelledby="change-pitcher-title"
               tabIndex={-1}
-              className="pointer-events-auto w-full max-w-3xl rounded-xl border-2 border-koshien-gold/50 bg-[#0F1419]/95 shadow-2xl backdrop-blur-md"
+              className={`pointer-events-auto w-full max-w-3xl ${styles.pitcherModalSurface}`}
             >
-              <div className="flex items-center justify-between border-b border-koshien-gold/30 px-6 py-4">
-                <h2 id="change-pitcher-title" className="font-vintage text-xl font-bold tracking-wide text-koshien-cream">
+              <div className={`${styles.pitcherModalHeader} flex items-center justify-between px-6 py-4`}>
+                <h2 id="change-pitcher-title" className={styles.pitcherModalTitle}>
                   {t('game.change_pitcher_title')}
                 </h2>
                 <button
@@ -100,28 +101,28 @@ export function ChangePitcherModal({
                   aria-label={t('game.cancel')}
                   onClick={onClose}
                   disabled={isLoading}
-                  className="text-xl font-bold leading-none text-koshien-gold hover:text-koshien-chalk disabled:opacity-50"
+                  className={styles.pitcherModalClose}
                 >
                   ✕
                 </button>
               </div>
 
-              <div className="flex flex-col gap-0 divide-y divide-koshien-gold/20 md:flex-row md:divide-x md:divide-y-0">
+              <div className={`${styles.pitcherModalBody} flex flex-col gap-0 md:flex-row`}>
                 <div className="flex flex-shrink-0 flex-col gap-4 px-5 py-4 md:w-56">
                   <div>
-                    <p className="mb-2 font-vintage text-[10px] uppercase tracking-widest text-koshien-gold">
+                    <p className={styles.pitcherModalLabel}>
                       {t('game.on_mound')}
                     </p>
                     <PitcherMiniCard pitcher={currentPitcher} dimmed />
                   </div>
                   <div>
-                    <p className="mb-2 font-vintage text-[10px] uppercase tracking-widest text-koshien-gold">
+                    <p className={styles.pitcherModalLabel}>
                       {t('game.selected')}
                     </p>
                     {selectedPitcher ? (
                       <PitcherMiniCard pitcher={selectedPitcher} highlight />
                     ) : (
-                      <div className="flex h-20 items-center justify-center rounded border border-dashed border-koshien-gold/25 font-vintage text-xs text-[#A89968]">
+                      <div className={styles.pitcherSelectionEmpty}>
                         {t('game.choose_pitcher')}
                       </div>
                     )}
@@ -129,7 +130,7 @@ export function ChangePitcherModal({
                 </div>
 
                 <div className="min-h-0 flex-1 px-5 py-4">
-                  <p className="mb-3 font-vintage text-[10px] uppercase tracking-widest text-koshien-gold">
+                  <p className={styles.pitcherModalLabel}>
                     {t('game.bullpen')}{' '}
                     <span className="text-koshien-cream">{freshCount}</span> {t('game.available')}
                     {availablePitchers.length > freshCount && (
@@ -144,7 +145,7 @@ export function ChangePitcherModal({
                       {t('game.no_bullpen')}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className={`${styles.bullpenGrid} grid grid-cols-1 sm:grid-cols-2`}>
                       {availablePitchers.map((pitcher) => {
                         const isSelected = selectedPitcherId === pitcher.id
                         const isUsed = !!pitcher.already_used
@@ -158,12 +159,12 @@ export function ChangePitcherModal({
                             onClick={() => !isUsed && setSelectedPitcherId(pitcher.id)}
                             whileTap={isUsed ? {} : { scale: 0.97 }}
                             disabled={isUsed}
-                            className={`relative rounded-lg border px-3 py-2.5 text-left transition-all duration-150 ${
+                            className={`${styles.bullpenPitcher} ${
                               isUsed
-                                ? 'cursor-not-allowed border-koshien-gold/10 bg-koshien-dark opacity-45'
+                                ? styles.bullpenPitcherUsed
                                 : isSelected
-                                  ? 'border-koshien-gold bg-koshien-gold/10 shadow-[0_0_8px_rgba(255,215,0,0.25)]'
-                                  : 'border-koshien-gold/25 bg-koshien-dark hover:border-koshien-gold/55 hover:bg-[#1A1F24]'
+                                  ? styles.bullpenPitcherSelected
+                                  : ''
                             }`}
                           >
                             <div className="mb-1 flex items-center justify-between gap-2">
@@ -222,7 +223,7 @@ export function ChangePitcherModal({
                 </div>
               </div>
 
-              <div className="flex flex-col items-center gap-3 border-t border-koshien-gold/20 px-6 py-4 sm:flex-row">
+              <div className={`${styles.pitcherModalFooter} flex flex-col items-center gap-3 px-6 py-4 sm:flex-row`}>
                 <AnimatePresence>
                   {error && (
                     <motion.p
@@ -241,7 +242,7 @@ export function ChangePitcherModal({
                     type="button"
                     onClick={onClose}
                     disabled={isLoading}
-                    className="rounded-lg border border-koshien-gold/50 px-4 py-2 font-vintage text-sm font-bold text-koshien-gold transition-colors hover:bg-koshien-gold/10 disabled:opacity-50"
+                      className={styles.pitcherModalCancel}
                   >
                     {t('game.cancel')}
                   </button>
@@ -251,7 +252,7 @@ export function ChangePitcherModal({
                     disabled={isLoading || !selectedPitcherId || selectedPitcherId === currentPitcher?.id}
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
-                    className="rounded-lg bg-koshien-gold px-6 py-2 font-vintage text-sm font-bold text-koshien-dark transition-colors hover:bg-koshien-chalk disabled:cursor-not-allowed disabled:opacity-40"
+                      className={styles.pitcherModalConfirm}
                   >
                     {isLoading ? (
                       <span className="flex items-center gap-2">
@@ -284,12 +285,8 @@ function PitcherMiniCard({ pitcher, highlight = false, dimmed = false }: Pitcher
 
   return (
     <div
-      className={`rounded-lg border px-3 py-2.5 ${
-        highlight
-          ? 'border-koshien-gold bg-koshien-gold/10'
-          : dimmed
-            ? 'border-koshien-gold/20 bg-koshien-dark'
-            : 'border-koshien-gold/30 bg-koshien-dark'
+      className={`${styles.miniPitcherCard} ${highlight ? styles.miniPitcherCardSelected : ''} ${
+        dimmed ? styles.miniPitcherCardDimmed : ''
       }`}
     >
       <div className="mb-1 flex items-center justify-between gap-2">
