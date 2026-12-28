@@ -165,6 +165,25 @@ export interface GameSessionResponse {
   state_data: Record<string, unknown>
 }
 
+/** Partida terminada, vista por el usuario que consulta. */
+export interface GameHistoryEntry {
+  id: string
+  mode: string
+  rival_name: string | null
+  won: boolean
+  user_score: number
+  rival_score: number
+  /** null en partidas anteriores a que se guardaran fechas. */
+  finished_at: string | null
+}
+
+export interface GameHistoryResponse {
+  wins: number
+  losses: number
+  games: GameHistoryEntry[]
+  has_more: boolean
+}
+
 export interface ChangePitcherResponse {
   status: string
   message: string

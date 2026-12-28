@@ -8,6 +8,7 @@ import { useTeamStore, selectTeam } from '@/features/team/store'
 import { getCpuTeams, getTeamStats } from '@/features/team/api'
 import { useLobbyStore } from '@/features/lobby/store'
 import { PendingGameCard } from '@/features/lobby/components/PendingGameCard'
+import { RecentGames } from '@/features/lobby/components/RecentGames'
 import { resetSessionStores } from '@/shared/lib/sessionCleanup'
 import { FranchiseCarousel } from '@/features/onboarding/components/FranchiseCarousel'
 import { Button } from '@/shared/ui'
@@ -24,41 +25,6 @@ import type {
 const DIFFICULTIES: Difficulty[] = ['EASY', 'MEDIUM', 'HARD']
 const INNINGS = [3, 6, 9]
 const POSITIONS: PlayerPosition[] = ['HOME', 'AWAY']
-
-const RECENT_GAMES = [
-  {
-    id: 1,
-    opponent: 'Águilas de Baltimore',
-    mode: 'CPU',
-    result: 'win',
-    score: '5–2',
-    date: 'today',
-  },
-  {
-    id: 2,
-    opponent: 'Los Angeles Angels',
-    mode: 'ONLINE',
-    result: 'loss',
-    score: '3–4',
-    date: 'yesterday',
-  },
-  {
-    id: 3,
-    opponent: 'Arizona Diamondbacks',
-    mode: 'CPU',
-    result: 'win',
-    score: '7–1',
-    date: 'two_days',
-  },
-  {
-    id: 4,
-    opponent: 'Monterrey Kings',
-    mode: 'ONLINE',
-    result: 'win',
-    score: '6–5',
-    date: 'three_days',
-  },
-] as const
 
 const MODE_STYLES = {
   active:
@@ -125,9 +91,6 @@ export function LobbyPage() {
     >
       <header className="lobby-glass-panel mx-auto mb-4 flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 rounded border border-koshien-gold p-2 shadow-scoreboard sm:rounded-lg sm:border-2 sm:p-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="flex-shrink-0 rounded border border-koshien-gold bg-koshien-green px-2 py-1 text-center sm:px-3">
-            <span className="font-sports text-sm text-koshien-gold sm:text-xl">LVL 12</span>
-          </div>
           <div className="min-w-0">
             <span className="block font-vintage text-[9px] uppercase tracking-widest text-koshien-gold sm:text-[10px]">
               {t('lobby.manager')}
@@ -200,56 +163,7 @@ export function LobbyPage() {
               </div>
             ) : null}
 
-            <div className="lobby-glass-subpanel mb-3 overflow-hidden rounded border border-koshien-border/70 sm:mb-4">
-              <div className="flex items-center justify-between border-b border-koshien-border/70 bg-koshien-dark/35 px-2.5 py-2 sm:px-3">
-                <div>
-                  <span className="block font-vintage text-[8px] uppercase tracking-[0.18em] text-koshien-gold sm:text-[10px]">
-                    {t('lobby.recent_games')}
-                  </span>
-                  <span className="font-vintage text-[7px] uppercase text-koshien-cream/70 sm:text-[8px]">
-                    {t('lobby.recent_games_subtitle')}
-                  </span>
-                </div>
-                <span className="rounded border border-koshien-gold/40 bg-koshien-green/50 px-2 py-1 font-sports text-xs text-koshien-gold sm:text-sm">
-                  3–1
-                </span>
-              </div>
-
-              <ul className="divide-y divide-koshien-border/40">
-                {RECENT_GAMES.map((match) => {
-                  const won = match.result === 'win'
-                  return (
-                    <li
-                      key={match.id}
-                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2"
-                    >
-                      <span
-                        className={`flex h-6 w-6 items-center justify-center rounded-sm border font-sports text-[10px] sm:h-7 sm:w-7 sm:text-xs ${
-                          won
-                            ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-300'
-                            : 'border-red-400/50 bg-red-950/50 text-red-300'
-                        }`}
-                      >
-                        {t(won ? 'lobby.win_short' : 'lobby.loss_short')}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate font-sports text-xs uppercase text-koshien-chalk sm:text-sm">
-                          {match.opponent}
-                        </div>
-                        <div className="flex items-center gap-1.5 font-vintage text-[7px] uppercase tracking-wider text-koshien-cream/70 sm:text-[8px]">
-                          <span>{match.mode}</span>
-                          <span>•</span>
-                          <span>{t(`lobby.${match.date}`)}</span>
-                        </div>
-                      </div>
-                      <span className="font-sports text-sm text-koshien-gold sm:text-base">
-                        {match.score}
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
+            <RecentGames />
           </div>
 
           <div className="space-y-2 pt-1 sm:space-y-3 sm:pt-2">

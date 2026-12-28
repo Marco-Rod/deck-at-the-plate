@@ -4,21 +4,29 @@ Router: Gestión de Sesión de Juego 1v1
 Endpoints para crear y consultar sesiones de juego:
   - POST /create        → Crea una nueva sesión e inicializa todo el estado del partido.
   - GET  /pending       → Retorna la partida sin terminar más reciente del usuario, o null.
+  - GET  /history       → Retorna el récord y las partidas terminadas del usuario.
   - GET  /{game_id}     → Retorna el estado sanitizado (Fog of War aplicado según el rol del usuario).
 """
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import GameSession
-from app.schemas import CreateGameRequest, GameSessionResponse
+from app.schemas import (
+    CreateGameRequest,
+    GameHistoryEntry,
+    GameHistoryResponse,
+    GameSessionResponse,
+)
 from app.auth import get_current_user
 
 from app.engine.fog_of_war import sanitize_state_for_player
 from app.repositories import (
+    count_wins_and_losses,
+    find_finished_games,
     find_pending_game,
     get_game_by_id,
 )
@@ -79,7 +87,7 @@ def create_game_session(
 
     return GameSessionService.create(db, payload)
 
-# Declarada antes de "/{game_id}": si no, "pending" se leería como un id.
+# "/pending" y "/history" van antes de "/{game_id}": si no, se leerían como un id.
 @router.get("/pending", response_model=Optional[GameSessionResponse], summary="Obtener la partida pendiente del usuario")
 def get_pending_game_session(
     db: Session = Depends(get_db),
@@ -91,6 +99,45 @@ def get_pending_game_session(
     """
     game = find_pending_game(db, current_user_id)
     return _build_session_response(game, current_user_id) if game else None
+
+
+@router.get("/history", response_model=GameHistoryResponse, summary="Obtener récord e historial del usuario")
+def get_game_history(
+    limit: int = Query(5, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    current_user_id: str = Depends(get_current_user),
+):
+    """
+    Retorna el récord global del usuario autenticado y una página de sus
+    partidas terminadas, de la más reciente a la más antigua.
+    """
+    wins, losses = count_wins_and_losses(db, current_user_id)
+    # Una fila extra indica si queda otra página.
+    rows = find_finished_games(db, current_user_id, limit=limit + 1, offset=offset)
+
+    games = []
+    for row in rows[:limit]:
+        is_home = row.home_user_id == current_user_id
+        user_score = row.score_home if is_home else row.score_away
+        rival_score = row.score_away if is_home else row.score_home
+        games.append(
+            GameHistoryEntry(
+                id=row.id,
+                mode=row.mode or "PVE",
+                rival_name=row.rival_team_name,
+                # El motor no termina una partida empatada (ver check_game_over).
+                won=user_score > rival_score,
+                user_score=user_score,
+                rival_score=rival_score,
+                # La última actividad de una partida terminada es su jugada final.
+                finished_at=row.updated_at,
+            )
+        )
+
+    return GameHistoryResponse(
+        wins=wins, losses=losses, games=games, has_more=len(rows) > limit
+    )
 
 
 @router.get("/{game_id}", response_model=GameSessionResponse, summary="Obtener estado sanitizado de la partida")

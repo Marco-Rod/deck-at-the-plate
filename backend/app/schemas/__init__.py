@@ -3,6 +3,8 @@ from app.schemas.user import WalletSchema, UserProfileResponseSchema, UserInvent
 from app.schemas.shop import StarterPackResponseSchema, OpenPackResponseSchema
 from app.schemas.game import (
     CreateGameRequest,
+    GameHistoryEntry,
+    GameHistoryResponse,
     GameSessionResponse,
     PlayTacticRequest,
     PitchActionRequest,
@@ -22,6 +24,8 @@ __all__ = [
     "StarterPackResponseSchema",
     "OpenPackResponseSchema",
     "CreateGameRequest",
+    "GameHistoryEntry",
+    "GameHistoryResponse",
     "GameSessionResponse",
     "PlayTacticRequest",
     "PitchActionRequest",
