@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 
@@ -34,6 +36,24 @@ class GameSessionResponse(BaseModel):
     class Config:
         from_attributes = True
 
+
+class GameHistoryEntry(BaseModel):
+    """Partida terminada, vista por el usuario que consulta."""
+    id: str
+    mode: str
+    rival_name: Optional[str] = None
+    won: bool
+    user_score: int
+    rival_score: int
+    # None en las partidas terminadas antes de que se guardaran fechas (0045).
+    finished_at: Optional[datetime] = None
+
+
+class GameHistoryResponse(BaseModel):
+    wins: int
+    losses: int
+    games: List[GameHistoryEntry]
+    has_more: bool
 
 
 # --- Módulo 3: Gameplay ---
