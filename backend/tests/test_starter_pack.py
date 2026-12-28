@@ -110,6 +110,27 @@ def test_favorite_team_has_one_top_tier_card():
     assert len(top_in_team) >= 1
 
 
+@pytest.mark.parametrize("top_position", [*FIELDER_POS, *PITCHER_POS, "P", "TWP"])
+def test_top_tier_card_survives_roster_rebalance(top_position):
+    """El balance a 10 bateadores y 3 lanzadores no descarta la carta top."""
+    top_card = FakeCard(top_position, "DIAMOND", "TEAM", is_two_way=top_position == "TWP")
+    team_cards = [
+        top_card,
+        *(card for card in make_team_cards() if card.rarity.name != "DIAMOND"),
+    ]
+    for seed in range(100):
+        result = select_starter_cards(
+            team_cards, make_other_team_cards(), rng=random.Random(seed)
+        )
+        assert top_card in result
+        assert len(result) == TOTAL_CARDS
+        assert sum(card.team_id == "TEAM" for card in result) == FAVORITE_TEAM_CARDS
+        assert set(REQUIRED_POSITIONS) <= {card.position for card in result}
+        # Una carta two-way ocupa plaza de jugador de posición.
+        batters = [card for card in result if card.position not in ("SP", "RP", "P")]
+        assert len(batters) == INITIAL_POSITION_PLAYERS
+
+
 def test_other_team_cards_are_common():
     """Las cartas de otros equipos son COMMON, salvo el/los pitcher garantizados."""
     for _ in range(50):

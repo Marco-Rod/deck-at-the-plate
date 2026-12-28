@@ -79,79 +79,83 @@ def _role_candidates(cards: Sequence, *, role: str, excluded_ids: set[str]) -> l
     ]
 
 
-def _pick_staff_card(cards: Sequence, selected: Sequence, *, role: str, excluded_ids: set[str], rng) -> object | None:
-    """Prefiere conservar una carta ya seleccionada antes de sustituirla."""
-    selected_candidates = _role_candidates(selected, role=role, excluded_ids=excluded_ids)
-    if selected_candidates:
-        return rng.choice(selected_candidates)
-    candidates = _role_candidates(cards, role=role, excluded_ids=excluded_ids)
-    return rng.choice(candidates) if candidates else None
-
-
 def _replace_card(selected: list, outgoing: object, incoming: object) -> None:
     selected[selected.index(outgoing)] = incoming
 
 
-def _rebalance_playable_roster(selected: list, team_cards: Sequence, other_team_cards: Sequence, rng) -> list:
+def _rebalance_playable_roster(selected: list, team_cards: Sequence, other_team_cards: Sequence, top_card, rng) -> list:
     """Deja 10 jugadores de posición, 1 SP y 2 RP sin perder cobertura.
 
     La selección base ya resuelve rareza, franquicia favorita y posiciones de
     campo. Este paso final sólo compone un roster jugable y conserva, cuando
-    es posible, la procedencia 7/6 reemplazando dentro del mismo pool.
+    es posible, la procedencia 7/6 reemplazando dentro del mismo pool. La carta
+    top del equipo favorito nunca se sustituye; si es two-way ocupa plaza de
+    jugador de posición además de poder lanzar.
     """
     all_cards = [*team_cards, *other_team_cards]
+    favorite_ids = {card.id for card in team_cards}
     selected_ids = {card.id for card in selected}
-    staff = []
-    for role in ("SP", "RP", "RP"):
-        card = _pick_staff_card(all_cards, selected, role=role, excluded_ids={c.id for c in staff}, rng=rng)
-        if card is None:
-            return selected
-        staff.append(card)
-    staff_ids = {card.id for card in staff}
 
-    # Introducir los tres miembros del staff respetando posiciones de campo y,
-    # preferentemente, la misma procedencia de franquicia.
-    for card in staff:
-        if card.id in selected_ids:
-            continue
+    def is_favorite(card) -> bool:
+        return card.id in favorite_ids
+
+    # Conservar primero los lanzadores ya elegidos, empezando por la carta top.
+    staff_ids: set[str] = set()
+    missing_roles = []
+    for role in ("SP", "RP", "RP"):
+        kept = (
+            _role_candidates([top_card], role=role, excluded_ids=staff_ids)
+            or _role_candidates(selected, role=role, excluded_ids=staff_ids)
+        )
+        if kept:
+            staff_ids.add(rng.choice(kept).id)
+        else:
+            missing_roles.append(role)
+    protected_ids = staff_ids | {top_card.id}
+
+    # Introducir los roles que falten sin descubrir posiciones de campo y,
+    # preferentemente, sustituyendo una carta de la misma procedencia.
+    for role in missing_roles:
+        candidates = _role_candidates(all_cards, role=role, excluded_ids=selected_ids)
         victims = [
-            current for current in reversed(selected)
-            if current.id not in staff_ids
-            and _is_sacrificable(current, selected)
-            and current.team_id == card.team_id
+            card for card in reversed(selected)
+            if card.id not in protected_ids and _is_sacrificable(card, selected)
         ]
-        if not victims:
-            victims = [
-                current for current in reversed(selected)
-                if current.id not in staff_ids and _is_sacrificable(current, selected)
-            ]
-        if not victims:
+        if not candidates or not victims:
             return selected
-        victim = victims[0]
-        _replace_card(selected, victim, card)
+        victim_origins = {is_favorite(card) for card in victims}
+        incoming = rng.choice(
+            [card for card in candidates if is_favorite(card) in victim_origins]
+            or candidates
+        )
+        victim = next(
+            (card for card in victims if is_favorite(card) == is_favorite(incoming)),
+            victims[0],
+        )
+        _replace_card(selected, victim, incoming)
         selected_ids.remove(victim.id)
-        selected_ids.add(card.id)
+        selected_ids.add(incoming.id)
+        protected_ids.add(incoming.id)
 
     # Eliminar pitchers extra y convertirlos en jugadores de posición. Al
     # preservar la cobertura defensiva se obtiene automáticamente DH + banca.
     while sum(1 for card in selected if _is_pitcher(card)) > INITIAL_PITCHERS:
         pitcher = next(
-            (card for card in reversed(selected) if _is_pitcher(card) and card.id not in staff_ids),
+            (card for card in reversed(selected) if _is_pitcher(card) and card.id not in protected_ids),
             None,
         )
         if pitcher is None:
             return selected
         fielders = [
             card for card in all_cards
-            if card.id not in selected_ids
-            and not _is_pitcher(card)
-            and card.team_id == pitcher.team_id
+            if card.id not in selected_ids and not _is_pitcher(card)
         ]
         if not fielders:
-            fielders = [card for card in all_cards if card.id not in selected_ids and not _is_pitcher(card)]
-        if not fielders:
             return selected
-        replacement = rng.choice(fielders)
+        replacement = rng.choice(
+            [card for card in fielders if is_favorite(card) == is_favorite(pitcher)]
+            or fielders
+        )
         _replace_card(selected, pitcher, replacement)
         selected_ids.remove(pitcher.id)
         selected_ids.add(replacement.id)
@@ -291,7 +295,10 @@ def select_starter_cards(
         if pitcher_pool:
             pitcher = rng.choice(pitcher_pool)
             victim = next(
-                (c for c in reversed(selected) if _is_sacrificable(c, selected)),
+                (
+                    c for c in reversed(selected)
+                    if c.id != top_card.id and _is_sacrificable(c, selected)
+                ),
                 None,
             )
             if victim is not None:
@@ -305,7 +312,7 @@ def select_starter_cards(
     favorite_team_id = team_cards[0].team_id if team_cards else None
 
     def _sacrificable_keep_pitcher(card):
-        if not _is_sacrificable(card, selected):
+        if card.id == top_card.id or not _is_sacrificable(card, selected):
             return False
         return not (_is_pitcher(card) and pitcher_count <= 1)
 
@@ -347,7 +354,7 @@ def select_starter_cards(
                 pitcher_count += 1
             break
 
-    selected = _rebalance_playable_roster(selected, team_cards, other_team_cards, rng)
+    selected = _rebalance_playable_roster(selected, team_cards, other_team_cards, top_card, rng)
 
     # ── 3. Barajar y retornar ──────────────────────────────────────────
     rng.shuffle(selected)
