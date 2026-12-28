@@ -22,6 +22,9 @@ class GameSession(Base):
     # NULL en las partidas anteriores a la migración 0045.
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    # El usuario descartó la partida sin terminarla. La fila se conserva (la
+    # telemetría la referencia), pero deja de existir para la API.
+    discarded_at = Column(DateTime(timezone=True), nullable=True)
 
     # --- Provenance (GAMEPLAY-PROVENANCE-001) --------------------------
     # Snapshot inmutable tomado UNA vez en create(). Nunca se relee el

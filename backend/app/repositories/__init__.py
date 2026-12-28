@@ -10,6 +10,7 @@ y solo devuelven entidades o None.
 """
 from app.repositories.game_repository import (
     count_wins_and_losses,
+    discard_unfinished_game,
     find_finished_games,
     find_pending_game,
     get_game_by_id,
@@ -52,6 +53,7 @@ from app.repositories.user_repository import (
 
 __all__ = [
     "count_wins_and_losses",
+    "discard_unfinished_game",
     "find_finished_games",
     "find_pending_game",
     "get_game_by_id",
