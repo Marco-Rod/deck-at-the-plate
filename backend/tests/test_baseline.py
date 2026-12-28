@@ -75,7 +75,7 @@ def _alembic_heads(versions_dir: Path) -> set[str]:
     En el grafo ``down_revision``, la head es la revisión que nadie referencia
     como padre (no es el *down* de ninguna otra); es la última aplicada.
     """
-    revisions: dict[str, set[str]] = {}
+    revisions: set[str] = set()
     parents: set[str] = set()
     for path in versions_dir.glob("*.py"):
         text = path.read_text(encoding="utf-8")
@@ -83,13 +83,15 @@ def _alembic_heads(versions_dir: Path) -> set[str]:
         if not match:
             continue
         rev = match.group(1)
-        revisions.setdefault(rev, set())
+        revisions.add(rev)
         down = _DOWN_REVISION_RE.search(text)
         parent = down.group(1) if down else None
         if parent and parent != rev:
-            revisions[parent].add(rev)
             parents.add(parent)
-    return {rev for rev in revisions if rev not in parents}
+    # Se comprueba al final: ``glob`` no garantiza que el padre se lea antes.
+    missing = parents - revisions
+    assert not missing, f"down_revision sin migración: {missing}"
+    return revisions - parents
 
 
 def test_schema_head_congelado_es_0044():

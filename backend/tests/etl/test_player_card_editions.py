@@ -31,6 +31,7 @@ from app.services.card_editions import ensure_system_base_edition
 from etl.services.base_eligibility_policy import BASE_ELIGIBILITY_POLICY_VERSION
 from etl.services.card_catalog import publish_card_catalog
 from etl.services.card_rating_profiles import generate_card_rating_profile
+from etl.services.rating_distributions import build_overall_rating_distribution
 
 
 START = dt.date(2026, 8, 25)
@@ -231,6 +232,14 @@ def test_rerun_del_publicador_no_duplica_carta(db):
     )
     db.add(ratings)
     db.flush()
+    distribution = build_overall_rating_distribution(
+        db,
+        season=2026,
+        role="BATTER",
+        data_start_date=START,
+        data_end_date=END,
+        source_distribution_version="dist-1.0",
+    )
     db.add(CardGenerationProfile(
         player_season_id=player_season.id,
         rating_model_version="ratings-2.0",
@@ -246,7 +255,10 @@ def test_rerun_del_publicador_no_duplica_carta(db):
         movement_rating=None,
         overall_rating=70,
         calculated_rarity=CardRarity.COMMON,
-        calculation_metadata={"adapter_version": "fixture"},
+        calculation_metadata={
+            "adapter_version": "fixture",
+            "rating_distribution_id": distribution.rating_distribution_id,
+        },
     ))
     edition = ensure_system_base_edition(db, season=2026)
     generate_card_rating_profile(

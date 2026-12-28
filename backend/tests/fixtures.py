@@ -346,6 +346,74 @@ def _fixed_hash(*parts) -> str:
     return hashlib.sha256("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()
 
 
+# Población de referencia (100 jugadores): los conteos por tier siguen los
+# umbrales de performance_tier_2 (40/65/82/95).
+_TIER_POPULATION = {
+    "COMMON": 40,
+    "BRONZE": 25,
+    "SILVER": 17,
+    "GOLD": 13,
+    "DIAMOND": 5,
+}
+# Atributos por rol y OVR que resulta de ponderarlos (card-overall-1.0). Cada
+# tier desplaza todos los atributos, y por tanto el OVR, la misma cantidad.
+_BASE_RATINGS = {
+    "BATTER": {"contact": 65, "power": 65, "vision": 65, "clutch": 65},
+    "PITCHER": {"velocity": 85, "control": 80, "movement": 82, "stuff": 78},
+}
+_BASE_OVERALL = {"BATTER": 65, "PITCHER": 81}
+_TIER_OFFSETS = {
+    "BATTER": {"COMMON": 0, "BRONZE": 5, "SILVER": 10, "GOLD": 15, "DIAMOND": 20},
+    "PITCHER": {"COMMON": -10, "BRONZE": -5, "SILVER": 0, "GOLD": 5, "DIAMOND": 10},
+}
+
+
+def _ratings_for(role: str, rarity) -> dict:
+    """Columnas ``*_rating`` coherentes con la rareza pedida (NULL si no aplican)."""
+    offset = _TIER_OFFSETS[role][getattr(rarity, "value", rarity)]
+    ratings = {
+        f"{name}_rating": (value + offset if owner == role else None)
+        for owner, attributes in _BASE_RATINGS.items()
+        for name, value in attributes.items()
+    }
+    ratings["overall_rating"] = _BASE_OVERALL[role] + offset
+    return ratings
+
+
+def ensure_rating_distribution(
+    db: Session, *, role: str, rating_model_version: str = "ratings-2.0"
+):
+    """Distribución de OVR que exige la política de rareza (find-or-create)."""
+    from app.models import RatingDistribution
+    from etl.config.performance_tier_2 import (
+        OVERALL_RATING_METRIC,
+        PERFORMANCE_TIER_MODEL_VERSION,
+    )
+    from etl.services.rating_distributions import _summary
+
+    identity = dict(
+        season=2026,
+        role=role,
+        rating_model_version=rating_model_version,
+        source_distribution_version="dist-1.0",
+        rarity_model_version=PERFORMANCE_TIER_MODEL_VERSION,
+        metric=OVERALL_RATING_METRIC,
+        data_start_date=START,
+        data_end_date=END,
+    )
+    distribution = db.query(RatingDistribution).filter_by(**identity).one_or_none()
+    if distribution is None:
+        population = [
+            _BASE_OVERALL[role] + _TIER_OFFSETS[role][tier]
+            for tier, count in _TIER_POPULATION.items()
+            for _ in range(count)
+        ]
+        distribution = RatingDistribution(**identity, **_summary(population))
+        db.add(distribution)
+        db.flush()
+    return distribution
+
+
 def publishable_player(
     db: Session,
     edition,
@@ -366,6 +434,8 @@ def publishable_player(
 
     ``team`` reutiliza un Team existente (p. ej. para rosters CPU con varias
     cartas por equipo). ``position`` anula la posición por defecto (SP/DH).
+    ``rarity`` fija los atributos y el OVR: la publicación deriva la rareza de
+    ese OVR frente a la distribución, igual que en el catálogo real.
     """
     from app.models import (
         CardGenerationProfile,
@@ -382,6 +452,10 @@ def publishable_player(
     from etl.services.card_rating_profiles import generate_card_rating_profile
 
     index = int(index)
+    ratings_by_field = _ratings_for(role, rarity)
+    distribution = ensure_rating_distribution(
+        db, role=role, rating_model_version=rating_model_version
+    )
     position = position or ("SP" if role == "PITCHER" else "DH")
     if team is None:
         team = Team(
@@ -473,15 +547,7 @@ def publishable_player(
         distribution_version="dist-1.0",
         data_start_date=START,
         data_end_date=END,
-        contact_rating=(65 if role == "BATTER" else None),
-        power_rating=(65 if role == "BATTER" else None),
-        vision_rating=(65 if role == "BATTER" else None),
-        clutch_rating=(65 if role == "BATTER" else None),
-        velocity_rating=(85 if role == "PITCHER" else None),
-        control_rating=(80 if role == "PITCHER" else None),
-        movement_rating=(82 if role == "PITCHER" else None),
-        stuff_rating=(78 if role == "PITCHER" else None),
-        overall_rating=75,
+        **ratings_by_field,
         input_hash=_fixed_hash("ratings", index),
     )
     db.add(ratings)
@@ -493,20 +559,15 @@ def publishable_player(
         role=role,
         player_ratings_id=ratings.id,
         input_hash=_fixed_hash("generation", player_season.id),
-        contact_rating=None if is_pitcher else 65,
-        power_rating=None if is_pitcher else 65,
-        vision_rating=None if is_pitcher else 65,
-        clutch_rating=None if is_pitcher else 65,
-        velocity_rating=85 if is_pitcher else None,
-        control_rating=80 if is_pitcher else None,
-        movement_rating=82 if is_pitcher else None,
-        stuff_rating=78 if is_pitcher else None,
-        overall_rating=75,
+        **ratings_by_field,
         calculated_rarity=rarity,
         primary_batter_trait=None,
         primary_pitcher_trait="FASTBALL_COMMAND" if is_pitcher else None,
         repertoire_payload=_PITCHER_REPERTOIRE if is_pitcher else None,
-        calculation_metadata={"adapter_version": "fixture"},
+        calculation_metadata={
+            "adapter_version": "fixture",
+            "rating_distribution_id": distribution.id,
+        },
     )
     db.add(generation)
     db.flush()
@@ -599,7 +660,7 @@ def seed_roster(
 
     Retorna un dict con:
         catalog, edition, team, lineup (ids de bateadores, hasta 9+),
-        pitchers (ids de pitchers).
+        pitchers (ids de pitchers, con el abridor primero).
     """
     from app.models import Team
 
@@ -613,6 +674,7 @@ def seed_roster(
     db.add(team)
     db.flush()
 
+    lineup_positions = ("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH")
     signed: list[tuple[object, str]] = []
     for i in range(batters):
         signed.append(
@@ -624,6 +686,7 @@ def seed_roster(
                     rarity="COMMON",
                     role="BATTER",
                     team=team,
+                    position=lineup_positions[i % len(lineup_positions)],
                 ),
                 "BATTER",
             )
@@ -638,6 +701,7 @@ def seed_roster(
                     rarity="SILVER",
                     role="PITCHER",
                     team=team,
+                    position="SP" if j == 0 else "RP",
                 ),
                 "PITCHER",
             )
@@ -665,16 +729,22 @@ def seed_roster(
     )
     player_to_role = {p.id: role for p, role in signed}
     lineup = []
-    pitchers_ids = []
+    pitcher_cards = []
     for card in db.query(PlayerCardModel).filter(PlayerCardModel.team_id == team.id):
-        (pitchers_ids if player_to_role.get(card.player_id) == "PITCHER" else lineup).append(card.id)
+        if player_to_role.get(card.player_id) == "PITCHER":
+            pitcher_cards.append(card)
+        else:
+            lineup.append(card.id)
+    # El abridor va primero, igual que lo elige la CPU: así el pitcher activo
+    # del humano nunca es el relevista que queda en el bullpen rival.
+    pitcher_cards.sort(key=lambda card: (card.position != "SP", card.id))
     db.commit()
     return {
         "catalog": catalog,
         "edition": edition,
         "team": team,
         "lineup": sorted(lineup),
-        "pitchers": sorted(pitchers_ids),
+        "pitchers": [card.id for card in pitcher_cards],
     }
 
 

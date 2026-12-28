@@ -540,11 +540,11 @@ def test_bullpen_rival_no_enumera_pitcher_fuera_del_snapshot(
     me = register_user("ct_cpu_bullpen_snapshot")
     active_cards = cpu["active_cards"]
     human_lineup = [card.id for card in active_cards if card.is_batter][:9]
-    # El CPU usa esta misma política para elegir su starter. Así el pitcher
-    # activo inicial no colisiona con el relevista que queda en away_bullpen.
+    # El CPU prefiere al abridor (SP) y deja al RP en away_bullpen. El humano usa
+    # el mismo SP para que su pitcher activo no colisione con ese relevista.
     human_pitcher = sorted(
         (card for card in active_cards if card.is_pitcher),
-        key=lambda card: (-card.overall, card.id),
+        key=lambda card: (card.position != "SP", -card.overall, card.id),
     )[0].id
 
     for card_id in [*human_lineup, human_pitcher]:
@@ -610,7 +610,7 @@ def test_cambio_cpu_no_selecciona_pitcher_fuera_del_snapshot(
     human_lineup = [card.id for card in active_cards if card.is_batter][:9]
     human_pitcher = sorted(
         (card for card in active_cards if card.is_pitcher),
-        key=lambda card: (-card.overall, card.id),
+        key=lambda card: (card.position != "SP", -card.overall, card.id),
     )[0].id
 
     for card_id in [*human_lineup, human_pitcher]:
