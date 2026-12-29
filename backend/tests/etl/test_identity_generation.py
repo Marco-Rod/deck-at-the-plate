@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
-from app.models import GamePlayerIdentity, PlayerSeason
+from app.models import GamePlayerIdentity, Player, PlayerSeason
 from etl.dto import PlayerSourceRecord
 from etl.loaders.core import upsert_player
 from etl.services.identity_generation import (
@@ -19,6 +19,7 @@ from etl.services.identity_generation import (
     render_report,
     validate_game_identities,
 )
+from etl.services.names import DEFAULT_POOLS
 
 
 @pytest.fixture
@@ -86,6 +87,68 @@ def test_regenera_fallback_legacy_una_vez_y_luego_queda_estable(db):
     assert repeated.regenerated == 0
     assert repeated.unchanged == 1
     assert db.query(GamePlayerIdentity).one().display_name == identity.display_name
+
+
+def _add_fallback(db, player, number, profile="UNKNOWN"):
+    db.add(
+        GamePlayerIdentity(
+            player_id=player.id,
+            display_first_name="Player",
+            display_last_name=number,
+            display_name=f"Player {number}",
+            name_profile=profile,
+            generator_version="names-1.0",
+        )
+    )
+    db.commit()
+
+
+def test_gate_no_confunde_fallbacks_distintos_con_duplicados(db):
+    _add_fallback(db, _player(db, 600011, "Alpha", "One"), "70330")
+    _add_fallback(db, _player(db, 600012, "Beta", "Two"), "20408")
+
+    result = validate_game_identities(db)
+
+    assert result.ok is False
+    assert len(result.detail) == 2
+    assert all("sin nombre ficticio disponible" in issue for issue in result.detail)
+
+
+def test_pool_agotado_repara_fallbacks_sin_tocar_identidades_existentes(db):
+    """Base con las 900 combinaciones del pool neutral ocupadas."""
+    given = DEFAULT_POOLS.given_for("UNKNOWN")
+    family = DEFAULT_POOLS.family_for("UNKNOWN")
+    for index, (first, last) in enumerate((g, f) for g in given for f in family):
+        player = Player(id=f"lleno-{index}", mlb_id=700000 + index, full_name=f"Fuente {index}")
+        db.add(player)
+        db.add(
+            GamePlayerIdentity(
+                player_id=player.id,
+                display_first_name=first.title(),
+                display_last_name=last.title(),
+                display_name=f"{first} {last}".title(),
+                name_profile="UNKNOWN",
+                generator_version="names-1.0",
+            )
+        )
+    db.commit()
+    before = {row.player_id: row.display_name for row in db.query(GamePlayerIdentity)}
+    fallbacks = [
+        (_player(db, 600021, "Nolan", "Example"), "70330", "UNKNOWN"),
+        (_player(db, 600022, "Tyler", "Sample"), "20408", "SPANISH"),
+    ]
+    for player, number, profile in fallbacks:
+        _add_season(db, player, 2026)
+        _add_fallback(db, player, number, profile)
+
+    result = generate_identity_batch(db, season=2026, missing_only=True)
+
+    assert result.regenerated == 2
+    gate = validate_game_identities(db, season=2026)
+    assert gate.ok is True, gate.detail
+    after = {row.player_id: row.display_name for row in db.query(GamePlayerIdentity)}
+    assert not any(name.startswith("Player ") for name in after.values())
+    assert {key: after[key] for key in before} == before
 
 
 def test_gate_conserva_deteccion_de_colisiones_normalizadas(db):

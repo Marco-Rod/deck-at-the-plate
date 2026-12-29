@@ -157,3 +157,31 @@ def test_preservacion_inicial_opcional(generated):
         source_names=set(),
     )
     assert name.first.startswith("J")
+
+
+def _pool_displays(profile):
+    return {
+        f"{given} {family}".title()
+        for given in DEFAULT_POOLS.given_for(profile)
+        for family in DEFAULT_POOLS.family_for(profile)
+    }
+
+
+def test_pool_agotado_cruza_apellidos_de_otros_pools(generated):
+    used = _pool_displays("UNKNOWN")
+    kwargs = dict(
+        player_id="agotado",
+        generator_version="names-1.0",
+        first="Nolan",
+        last="Example",
+        profile="UNKNOWN",
+        source_names=set(),
+    )
+
+    name = generated.generate(**kwargs, used=used)
+
+    assert not name.display.startswith("Player ")
+    assert name.display not in used
+    assert name.first.lower() in DEFAULT_POOLS.given_for("UNKNOWN")
+    assert name.last.lower() not in DEFAULT_POOLS.family_for("UNKNOWN")
+    assert generated.generate(**kwargs, used=used) == name

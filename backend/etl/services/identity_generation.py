@@ -85,7 +85,6 @@ def _source_name(player: Player) -> str:
 def _is_legacy_fallback(identity: GamePlayerIdentity | None) -> bool:
     return bool(
         identity is not None
-        and identity.name_profile == "UNKNOWN"
         and LEGACY_FALLBACK_RE.fullmatch(identity.display_name or "")
     )
 
@@ -203,6 +202,15 @@ def validate_game_identities(
         if contains_blocked(identity.display_name or "", DEFAULT_POOLS.blocked):
             issues.append(f"mlb_id={player.mlb_id}: nombre bloqueado")
         low = normalize(identity.display_name or "")
+        if _is_legacy_fallback(identity):
+            # normalize() descarta los dígitos, así que todos los "Player N" se
+            # verían como el mismo nombre. El problema real es otro: el jugador
+            # se quedó sin nombre ficticio.
+            issues.append(
+                f"mlb_id={player.mlb_id}: sin nombre ficticio disponible "
+                f"({identity.display_name})"
+            )
+            continue
         if low == normalize(_source_name(player)):
             issues.append(f"mlb_id={player.mlb_id}: coincide con nombre fuente")
         if not identity.generator_version:

@@ -55,6 +55,7 @@ class FictionalNameGenerator:
         pool = self._pools.pool_for(profile)
         given_bucket = length_bucket(first)
         family_bucket = length_bucket(last)
+        used_normalized = {normalize(value) for value in used}
 
         for attempt in range(1, self._max_attempts + 1):
             digest = seed_for(player_id, generator_version, attempt)
@@ -76,41 +77,65 @@ class FictionalNameGenerator:
             given_part = given_cands[digest % len(given_cands)]
             family_part = family_cands[(digest >> 32) % len(family_cands)]
 
-            first_case = title_case(given_part)
-            last_case = title_case(family_part)
-            display = f"{first_case} {last_case}".strip()
-
-            if self._validator.is_acceptable(
-                display, used=used, source_names=source_names
-            ):
-                return GameIdentityName(first=first_case, last=last_case, display=display)
+            name = self._acceptable_name(
+                given_part,
+                family_part,
+                used_normalized=used_normalized,
+                source_names=source_names,
+            )
+            if name is not None:
+                return name
 
         # Los retries pseudoaleatorios son rápidos, pero una población grande
         # puede no encontrar en 20 intentos una combinación todavía libre. Antes
         # de usar el fallback, recorremos determinísticamente todo el pool.
-        candidates = [
-            (given, family)
-            for given in pool.given
-            for family in pool.family
-        ]
-        if candidates:
-            start = seed_for(player_id, generator_version, 0) % len(candidates)
-            for offset in range(len(candidates)):
-                given_part, family_part = candidates[(start + offset) % len(candidates)]
-                first_case = title_case(given_part)
-                last_case = title_case(family_part)
-                display = f"{first_case} {last_case}".strip()
-                if self._validator.is_acceptable(
-                    display, used=used, source_names=source_names
-                ):
-                    return GameIdentityName(
-                        first=first_case,
-                        last=last_case,
-                        display=display,
-                    )
+        # Si también se agotó (cada pool sólo da unas 900 combinaciones y la
+        # base acumula jugadores de cada corrida), cruzamos sus nombres con los
+        # apellidos de los demás pools. Este orden conserva las identidades ya
+        # guardadas: sólo llega al cruce quien antes recibía el fallback.
+        other_families = sorted(
+            {
+                family
+                for other in self._pools.pools.values()
+                for family in other.family
+            }
+            - set(pool.family)
+        )
+        start_seed = seed_for(player_id, generator_version, 0)
+        for families in (pool.family, other_families):
+            total = len(pool.given) * len(families)
+            for offset in range(total):
+                given_index, family_index = divmod(
+                    (start_seed + offset) % total, len(families)
+                )
+                name = self._acceptable_name(
+                    pool.given[given_index],
+                    families[family_index],
+                    used_normalized=used_normalized,
+                    source_names=source_names,
+                )
+                if name is not None:
+                    return name
 
         fallback = self._fallback(player_id, generator_version, used)
         return fallback
+
+    def _acceptable_name(
+        self,
+        given: str,
+        family: str,
+        *,
+        used_normalized: set[str],
+        source_names: set[str],
+    ) -> GameIdentityName | None:
+        first = title_case(given)
+        last = title_case(family)
+        display = f"{first} {last}".strip()
+        if not self._validator.is_acceptable_normalized(
+            display, used_normalized=used_normalized, source_names=source_names
+        ):
+            return None
+        return GameIdentityName(first=first, last=last, display=display)
 
     @staticmethod
     def _bucket_candidates(candidates: list[str], bucket: str) -> list[str] | None:

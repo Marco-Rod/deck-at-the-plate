@@ -32,8 +32,15 @@ def contains_blocked(display: str, blocked: set[str]) -> bool:
     """Detecta subcadenas ofensivas sin importar separadores/acentos."""
     if not blocked:
         return False
+    return _matches_trie(display, _build_blocked_trie(blocked))
+
+
+def _build_blocked_trie(blocked: set[str]) -> _TrieNode:
+    return _build_trie({normalize(w).replace(" ", "") for w in blocked if w})
+
+
+def _matches_trie(display: str, trie: _TrieNode) -> bool:
     haystack = normalize(display).replace(" ", "")
-    trie = _build_trie({normalize(w).replace(" ", "") for w in blocked if w})
     for start in range(len(haystack)):
         node = trie
         for end in range(start, len(haystack)):
@@ -48,6 +55,7 @@ def contains_blocked(display: str, blocked: set[str]) -> bool:
 class CollisionValidator:
     def __init__(self, blocked: set[str] | None = None) -> None:
         self._blocked = set(blocked or ())
+        self._blocked_trie = _build_blocked_trie(self._blocked)
 
     def is_acceptable(
         self,
@@ -56,13 +64,27 @@ class CollisionValidator:
         used: set[str],
         source_names: set[str],
     ) -> bool:
-        if contains_blocked(display, self._blocked):
-            return False
-        normalized_display = normalize(display)
-        if normalized_display in {normalize(value) for value in used}:
-            return False
-        if normalized_display in source_names:
-            return False
+        return self.is_acceptable_normalized(
+            display,
+            used_normalized={normalize(value) for value in used},
+            source_names=source_names,
+        )
+
+    def is_acceptable_normalized(
+        self,
+        display: str,
+        *,
+        used_normalized: set[str],
+        source_names: set[str],
+    ) -> bool:
+        """Igual que is_acceptable, con ``used`` ya normalizado.
+
+        Permite recorrer miles de candidatos sin normalizar de nuevo todas las
+        identidades existentes en cada intento.
+        """
         if not display or not display.strip():
             return False
-        return True
+        normalized_display = normalize(display)
+        if normalized_display in used_normalized or normalized_display in source_names:
+            return False
+        return not _matches_trie(display, self._blocked_trie)
