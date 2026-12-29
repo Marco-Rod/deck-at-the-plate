@@ -40,6 +40,7 @@ KNOWN_OPTIONAL_COLUMNS = frozenset(
         "pfx_x", "pfx_z", "plate_x", "plate_z", "zone", "description", "events",
         "bb_type", "launch_speed", "launch_angle", "estimated_woba_using_speedangle",
         "woba_value", "home_team", "away_team",
+        "bat_score", "fld_score", "on_1b", "on_2b", "on_3b",
     }
 )
 
@@ -172,6 +173,11 @@ class StatcastCSVParser:
             woba_value=_to_decimal(row.get("woba_value")),
             home_team=row.get("home_team"),
             away_team=row.get("away_team"),
+            bat_score=_to_int(row.get("bat_score")),
+            fld_score=_to_int(row.get("fld_score")),
+            on_1b=_to_int(row.get("on_1b")),
+            on_2b=_to_int(row.get("on_2b")),
+            on_3b=_to_int(row.get("on_3b")),
         )
 
 

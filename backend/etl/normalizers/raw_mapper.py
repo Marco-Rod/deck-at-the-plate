@@ -78,5 +78,10 @@ def normalize_row(record: PitchSourceRecord) -> dict:
         "woba_value": record.woba_value,
         "home_team": record.home_team.strip().upper() if record.home_team else None,
         "away_team": record.away_team.strip().upper() if record.away_team else None,
+        "bat_score": record.bat_score,
+        "fld_score": record.fld_score,
+        "on_1b": record.on_1b,
+        "on_2b": record.on_2b,
+        "on_3b": record.on_3b,
         "raw_payload_hash": canonical_hash(record_to_hash_payload(record)),
     }

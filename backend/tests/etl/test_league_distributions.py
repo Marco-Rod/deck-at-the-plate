@@ -137,6 +137,10 @@ def _batter(db, mlb_id: int, factor: float):
         chase_rate=0.25,
         hard_hit_rate=round(8 / hard_opportunities, 6),
         barrel_rate=round(2 / barrel_opportunities, 6),
+        pressure_pa=60,
+        pressure_woba=0.300 + factor * 0.050,
+        regular_pa=100,
+        regular_woba=0.320,
     )
     db.add(row)
     return row
@@ -180,7 +184,7 @@ def test_builder_filtra_muestra_y_es_idempotente(db):
     assert (changed.created, changed.updated, changed.unchanged) == (0, 1, 7)
 
 
-def test_builder_batter_crea_diez_metricas_derivadas_y_es_idempotente(db):
+def test_builder_batter_crea_once_metricas_derivadas_y_es_idempotente(db):
     first_batter = _batter(db, 101, 0.0)
     second_batter = _batter(db, 102, 1.0)
     db.commit()
@@ -193,7 +197,7 @@ def test_builder_batter_crea_diez_metricas_derivadas_y_es_idempotente(db):
         data_end_date=END,
     )
 
-    assert (first.created, first.updated, first.unchanged, first.skipped) == (10, 0, 0, 0)
+    assert (first.created, first.updated, first.unchanged, first.skipped) == (11, 0, 0, 0)
     assert set(BATTER_METRICS) == {
         row.metric for row in db.query(LeagueMetricDistribution).filter_by(role="BATTER")
     }
@@ -218,7 +222,7 @@ def test_builder_batter_crea_diez_metricas_derivadas_y_es_idempotente(db):
         data_start_date=START,
         data_end_date=END,
     )
-    assert (second.created, second.updated, second.unchanged) == (0, 0, 10)
+    assert (second.created, second.updated, second.unchanged) == (0, 0, 11)
 
 
 def test_builder_batter_usa_denominador_real_como_sample(db):
@@ -252,8 +256,14 @@ def test_builder_batter_usa_denominador_real_como_sample(db):
         "chase_rate": "lower",
         "walk_rate": "higher",
         "strikeout_rate": "lower",
+        "clutch_woba_diff": "higher",
     }
-    assert {config.minimum_sample for config in BATTER_METRICS.values()} == {10}
+    assert BATTER_METRICS["clutch_woba_diff"].minimum_sample == 50
+    assert {
+        config.minimum_sample
+        for metric, config in BATTER_METRICS.items()
+        if metric != "clutch_woba_diff"
+    } == {10}
 
 
 def test_builder_batter_filtra_elegibilidad_por_denominador_de_cada_metrica(db):

@@ -108,8 +108,11 @@ para ese jugador. Las cartas base no cambian durante una partida.
 - **Contacto:** capacidad de poner la bola en juego y producir contacto útil.
 - **Poder:** potencial de extra bases y contacto de impacto.
 - **Visión:** disciplina y capacidad de evitar swings fallidos.
-- **Clutch:** se conserva como campo neutral en V1; no modifica todavía la
-  resolución del motor.
+- **Clutch:** cuánto mejora o empeora el jugador bajo presión frente a su propio
+  rendimiento normal (wOBA). Presión es de la séptima entrada en adelante con
+  diferencia de dos carreras o menos, o con corredores en segunda o tercera. Con
+  pocos turnos se acerca a 70, el centro de la escala. Cuenta en el overall,
+  pero no modifica todavía la resolución del motor.
 
 ### Atributos de pitcher
 
@@ -131,9 +134,8 @@ actual es la referencia para V1:
 | Bateador | 30% contacto, 30% poder, 25% visión, 15% clutch |
 | Pitcher | 20% velocidad, 30% control, 25% movimiento, 25% stuff |
 
-Mientras `clutch` sea neutral, su participación en el overall debe considerarse
-una decisión transitoria y versionada. Activarlo, modificar sus pesos o
-reemplazarlo por otro atributo no debe alterar contratos ni partidas existentes.
+`clutch` se calcula al generar el catálogo y queda fijo en la carta. Modificar su
+peso o su fórmula no debe alterar contratos ni partidas existentes.
 
 ## Historiales y modos de juego
 

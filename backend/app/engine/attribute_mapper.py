@@ -68,11 +68,9 @@ def map_card_to_batter_attrs(card: "PlayerCardModel") -> BatterAttrs:
     la lee vía ``VISION_TAKE_WEIGHT``.
 
     El "clutch" se expone pero **no lo consume el motor** (GAMEPLAY-RATING-002,
-    opción A): ``calculator.py`` lee sólo ``contacto``/``poder``/``vision``, y
-    ``ratings-2.0`` no tiene datos situacionales para derivar Clutch
-    (``clutch_evidence`` = 0 filas). La columna está materializada con el
-    neutral explícito ``CLUTCH_NEUTRAL_RATING`` para que quede lista si se
-    cablea, pero hoy es un placeholder inerte.
+    opción A): ``calculator.py`` lee sólo ``contacto``/``poder``/``vision``. En
+    bateadores la columna trae el Clutch calculado por el ETL desde sus turnos
+    bajo presión (pesa en el overall); en pitchers, el neutral.
 
     Antes este docstring decía que vision y clutch venían de un backfill
     "NOT NULL post-backfill" sin fallback. Eso era falso para ambos en el

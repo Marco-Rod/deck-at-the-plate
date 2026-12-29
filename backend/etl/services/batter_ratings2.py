@@ -13,7 +13,7 @@ from etl.services.batter_contact import BatterContactRating, calculate_batter_co
 from etl.services.batter_power import BatterPowerRating, calculate_batter_power
 from etl.services.batter_vision import BatterVisionRating, calculate_batter_vision
 from etl.services.rating_math import round_rating
-from etl.services.rating_evidence import component_evidence
+from etl.services.rating_evidence import component_evidence, quantize_evidence
 
 
 @dataclass(frozen=True)
@@ -41,7 +41,7 @@ class BatterRatings2:
 
     @property
     def clutch_evidence(self) -> Decimal | None:
-        return None
+        return quantize_evidence(self.clutch.shrinkage_weight)
 
 
 def calculate_batter_ratings2(
@@ -67,7 +67,7 @@ def calculate_batter_ratings2(
     contact = contact_calculator(db, **kwargs)
     power = power_calculator(db, **kwargs)
     vision = vision_calculator(db, **kwargs)
-    clutch = clutch_calculator()
+    clutch = clutch_calculator(db, **kwargs)
     components = {
         "contact": contact,
         "power": power,

@@ -1,12 +1,17 @@
-"""GAMEPLAY-RATING-002 -- Clutch como placeholder explícito (opción A).
+"""GAMEPLAY-RATING-002 -- Clutch sin efecto en las jugadas y su valor neutral.
+
+Desde 2026-12-29 el Clutch de los bateadores se calcula con sus turnos bajo
+presión (``test_batter_clutch.py``) y pesa en el overall. Sigue vigente que el
+motor no lo lee, y que los pitchers y quien no tiene datos reciben el neutral.
+
+Decisión original, opción A:
 
 Decisión registrada el 2026-10-01:
 
     Option:          A
     Neutral:         70
     Gameplay effect: NONE
-    Current role:    ratings-2.0 placeholder only
-    Future:          B (leverage situacional) cuando exista telemetry
+    Current role:    ratings-2.0 placeholder only (superado, ver arriba)
 
 Estos contratos fijan las dos mitades de esa decisión:
 
@@ -37,7 +42,7 @@ from app.models import (
 )
 from app.models.card import CardRarity
 from legacy.seeds.backfill_cards import NEUTRAL_CLUTCH, backfill_catalog_clutch
-from etl.config.ratings_2 import CLUTCH_NEUTRAL_RATING, CLUTCH_SOURCE
+from etl.config.ratings_2 import CLUTCH_NEUTRAL_RATING, CLUTCH_NEUTRAL_SOURCE
 from etl.services.card_catalog import _validate_rows, publish_card_catalog
 from etl.services.card_rating_profiles import generate_card_rating_profile
 from tests.etl.test_card_catalog_rating_profile import (
@@ -91,10 +96,9 @@ class TestA1ElNeutralEsUnaSolaConstante:
         """`NEUTRAL_CLUTCH` era 50 y divergía de la fuente canónica (70)."""
         assert NEUTRAL_CLUTCH == CLUTCH_NEUTRAL_RATING == 70
 
-    def test_la_fuente_declara_que_es_un_placeholder(self):
-        """El motivo del placeholder está escrito, no implícito."""
-        assert "SITUATIONAL" in CLUTCH_SOURCE.upper()
-        assert "NEUTRAL" in CLUTCH_SOURCE.upper()
+    def test_la_fuente_declara_por_que_es_neutral(self):
+        """El motivo del neutral está escrito, no implícito."""
+        assert CLUTCH_NEUTRAL_SOURCE == "NEUTRAL_NO_SITUATIONAL_DATA"
 
     def test_sin_catalogo_activo_falla_explícitamente(self, db):
         """No debe escribir en un catálogo inventado."""

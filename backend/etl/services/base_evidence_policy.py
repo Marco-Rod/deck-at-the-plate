@@ -25,7 +25,7 @@ CALIBRATION_NOTES = {
     "control": "candidate >= 0.70; bootstrap confidence interval crosses the stability gate",
     "stuff": "candidate >= 0.80; bootstrap confidence interval crosses the stability gate",
     "power": "material temporal drift remains after evidence reaches 0.90",
-    "clutch": "neutral baseline without an evidence estimate",
+    "clutch": "informative only; low stabilization by nature, never blocks a BASE card",
 }
 
 

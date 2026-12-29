@@ -165,6 +165,14 @@ crea su propia edición y un catálogo candidato con cartas nuevas; el catálogo
 siguen en los inventarios, pero ya no salen en sobres. Repetir la misma fecha
 no crea otro catálogo.
 
+### Clutch en una base con datos anteriores a la migración 0047
+
+Los eventos Statcast cargados antes no guardaban marcador ni corredores. Después
+de `alembic upgrade head`, ejecuta `build-base-catalog` una vez **sin**
+`--skip-statcast` y con una fecha de corte nueva: la descarga completa esos datos
+y las cartas del nuevo catálogo salen con su clutch calculado. Con
+`--skip-statcast` sobre datos viejos, todos los bateadores quedan en 70.
+
 ### Actualizar sólo el repertorio de un candidato ya creado
 
 Si un candidato fue generado antes de la materialización de repertorios V1, no

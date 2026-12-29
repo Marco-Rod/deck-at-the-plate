@@ -26,7 +26,7 @@ Precedencia global:
     PROVISIONAL -> si no, alguna señal de calibración pendiente: atributo
                    calibrado BELOW_THRESHOLD, power VOLATILE o
                    control/stuff UNCALIBRATED. clutch NOT_APPLICABLE es
-                   neutral (baseline sin requisito de evidencia).
+                   neutral (informativo, sin requisito de evidencia).
     ELIGIBLE    -> todo PASS/N/A.
 
 Con base-evidence-1.0 ELIGIBLE sigue siendo inalcanzable hoy (power/control/
@@ -66,8 +66,8 @@ MINIMUM_BASE_EVIDENCE = {
 # Sub-decisión documentada para razones de exclusión.
 INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
 
-# Señales de provisionalidad (clutch NOT_APPLICABLE queda fuera: es baseline
-# neutral, no una deuda de calibración).
+# Señales de provisionalidad (clutch NOT_APPLICABLE queda fuera: su muestra
+# es chica por naturaleza, no una deuda de calibración).
 _PROVISIONAL_STATUS_SIGNALS = ("VOLATILE", "UNCALIBRATED")
 
 

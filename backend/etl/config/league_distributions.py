@@ -53,6 +53,8 @@ BATTER_METRICS = {
     "chase_rate": BatterMetricDistributionConfig("lower", "chase_opportunities", 10),
     "walk_rate": BatterMetricDistributionConfig("higher", "pa", 10),
     "strikeout_rate": BatterMetricDistributionConfig("lower", "pa", 10),
+    # Mínimo mayor: con pocos turnos la diferencia de wOBA es casi puro ruido.
+    "clutch_woba_diff": BatterMetricDistributionConfig("higher", "pressure_pa", 50),
 }
 
 

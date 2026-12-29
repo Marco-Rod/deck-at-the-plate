@@ -31,6 +31,18 @@ _EVENT_OUTS = {
 }
 _HARD_HIT_VELO = 95.0
 
+# Situación de presión para Clutch.
+PRESSURE_MIN_INNING = 7
+PRESSURE_MAX_SCORE_DIFF = 2
+# Fuera del wOBA situacional: el bateador no decide el resultado (o no hubo
+# turno completo). Los boletos intencionales importan aquí porque se
+# concentran justo con corredores en posición de anotar.
+_NON_WOBA_EVENTS = {
+    "intent_walk", "sac_bunt", "sac_bunt_double_play",
+    "sacrifice_bunt_double_play", "catcher_interf", "truncated_pa",
+}
+_BASERUNNING_PREFIXES = ("caught_stealing", "pickoff", "stolen_base")
+
 
 def event_is_hit(event: Optional[str]) -> bool:
     return (event or "").lower() in _HIT_EVENTS
@@ -38,6 +50,32 @@ def event_is_hit(event: Optional[str]) -> bool:
 
 def event_outs(event: Optional[str]) -> int:
     return _EVENT_OUTS.get((event or "").lower(), 0)
+
+
+def is_pressure_situation(pitch: RawPitchEvent) -> Optional[bool]:
+    """True bajo presión, False si no; None cuando la fuente no trae el dato.
+
+    Presión: séptima entrada en adelante con diferencia de dos carreras o
+    menos, o corredor en segunda o tercera en cualquier momento.
+    """
+    if pitch.inning is None or pitch.bat_score is None or pitch.fld_score is None:
+        return None
+    if pitch.on_2b is not None or pitch.on_3b is not None:
+        return True
+    return (
+        pitch.inning >= PRESSURE_MIN_INNING
+        and abs(pitch.bat_score - pitch.fld_score) <= PRESSURE_MAX_SCORE_DIFF
+    )
+
+
+def _counts_for_situational_woba(pitch: RawPitchEvent) -> bool:
+    event = (pitch.event or "").lower()
+    return (
+        bool(event)
+        and pitch.woba_value is not None
+        and event not in _NON_WOBA_EVENTS
+        and not event.startswith(_BASERUNNING_PREFIXES)
+    )
 
 
 def is_barrel(launch_speed: Optional[float], launch_angle: Optional[float]) -> bool:
@@ -62,6 +100,11 @@ def _avg(values: list[float]) -> Optional[float]:
     if not values:
         return None
     return round(sum(values) / len(values), 6)
+
+
+def _avg5(values: list[float]) -> Optional[float]:
+    """Promedio con la escala de las columnas wOBA (5 decimales)."""
+    return round(sum(values) / len(values), 5) if values else None
 
 
 @dataclass
@@ -279,7 +322,14 @@ class BatterCounter:
         self._sacrifices = 0
         self._hbps = 0
         self._outs = 0
+        self._pressure_woba_values: list[float] = []
+        self._regular_woba_values: list[float] = []
         self._populate_events(views)
+
+        self.pressure_pa = len(self._pressure_woba_values)
+        self.pressure_woba = _avg5(self._pressure_woba_values)
+        self.regular_pa = len(self._regular_woba_values)
+        self.regular_woba = _avg5(self._regular_woba_values)
 
         self.hard_hits = sum(1 for p in views if p.hard_hit)
         self.hard_hit_opportunities = sum(1 for p in views if p.hard_hit_opportunity)
@@ -324,8 +374,13 @@ class BatterCounter:
             if roll.terminal_pitch is None or v.pitch.pitch_number > roll.terminal_pitch.pitch.pitch_number:
                 roll.terminal_pitch = v
         for roll in atbats.values():
-            event = (roll.terminal_pitch.pitch.event or "").lower()
+            terminal = roll.terminal_pitch.pitch
+            event = (terminal.event or "").lower()
             self.pa += 1
+            pressure = is_pressure_situation(terminal)
+            if pressure is not None and _counts_for_situational_woba(terminal):
+                target = self._pressure_woba_values if pressure else self._regular_woba_values
+                target.append(float(terminal.woba_value))
             if event in _WALK_EVENTS:
                 self.walks += 1
             elif event in _HBP_EVENTS:
