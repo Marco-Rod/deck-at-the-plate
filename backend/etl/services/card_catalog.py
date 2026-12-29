@@ -344,11 +344,8 @@ def publish_card_catalog(
         if len(eligible) > 1:
             batter_profile, batter_rating_profile = eligible[1]
             batting_source = batter_rating_profile or batter_profile
-        source = rating_profile if rating_profile is not None else profile
         try:
-            rarity = _resolve_published_rarity(
-                db, card_edition, profile, source.overall_rating
-            )
+            overall, rarity = _best_role_overall(db, card_edition, eligible)
         except ValueError as exc:
             rarity_failures.append(f"mlb_id={player.mlb_id}: {exc}")
             continue
@@ -360,6 +357,7 @@ def publish_card_catalog(
             game_team,
             rating_profile,
             rarity=rarity,
+            overall_rating=overall,
             pitcher_stats=pitcher_stats_by_season.get(profile.player_season_id),
             jersey_number=jersey_numbers.get((player.id, game_team)),
             roster_position=roster_positions.get((player.id, game_team)),
@@ -959,6 +957,25 @@ def _resolve_published_rarity(
     )
 
 
+def _best_role_overall(db: Session, card_edition: CardEdition, eligible: list):
+    """``(overall, rareza)`` del mejor rol entre los que forman la carta.
+
+    Ambos valores salen siempre del mismo rol: la rareza compara ese overall
+    con la población de su rol. Gana el overall más alto y, si empatan, la
+    rareza mayor. Con un solo rol devuelve los suyos.
+    """
+    options = []
+    for profile, rating_profile in eligible:
+        source = rating_profile if rating_profile is not None else profile
+        rarity = _resolve_published_rarity(
+            db, card_edition, profile, source.overall_rating
+        )
+        options.append((source.overall_rating, rarity))
+    return max(
+        options, key=lambda option: (option[0], _POOL_RARITIES.index(option[1]))
+    )
+
+
 def _card_from_profile(
     catalog,
     card_edition: CardEdition,
@@ -971,15 +988,17 @@ def _card_from_profile(
     jersey_number: str | None = None,
     roster_position: str | None = None,
     batting_source: CardRatingProfile | CardGenerationProfile | None = None,
+    overall_rating: int | None = None,
 ) -> PlayerCardModel | None:
     source = rating_profile if rating_profile is not None else profile
     values = {field: getattr(source, field) for field in _RATING_FIELDS}
     if batting_source is not None:
-        # Dos vías: el bateo sale de su propio perfil. Overall, rareza y
-        # procedencia siguen siendo los del perfil principal (PITCHER).
+        # Dos vías: el bateo sale de su propio perfil. Repertorio y
+        # procedencia siguen siendo los del perfil principal (PITCHER); el
+        # overall y la rareza llegan resueltos por ``_best_role_overall``.
         for field in _BATTING_FIELDS:
             values[field] = getattr(batting_source, field)
-    overall = values["overall_rating"]
+    overall = values["overall_rating"] if overall_rating is None else overall_rating
     if not 0 <= overall <= 99:
         return None
     identity = player.game_identity
