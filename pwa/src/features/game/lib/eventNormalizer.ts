@@ -42,6 +42,9 @@ const EVENT_MAPPINGS: Record<string, string> = {
   'FLY BALL': 'OUT_FLY',
   OUT_FLYBALL: 'OUT_FLY',
 
+  SACRIFICE_FLY: 'SACRIFICE_FLY',
+  'SACRIFICE FLY': 'SACRIFICE_FLY',
+
   WALK: 'WALK',
   'BASE ON BALLS': 'WALK',
   BB: 'WALK',

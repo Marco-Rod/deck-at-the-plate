@@ -88,6 +88,17 @@ const EVENT_THEMES: Record<string, EventTheme> = {
     scale: 1.05,
     duration: 2500,
   },
+  SACRIFICE_FLY: {
+    labelKey: 'game.event_sacrifice_fly',
+    emoji: '🏃',
+    bgGradient: 'bg-gradient-to-b from-[#0A2A0A] to-[#0A0D0F]',
+    borderColor: '#4ADE80',
+    labelColor: '#86EFAC',
+    glowColor: 'rgba(74, 222, 128, 0.7)',
+    screenFlash: 'bg-green-500/10',
+    scale: 1.05,
+    duration: 2700,
+  },
   OUT_GROUND: {
     labelKey: 'game.event_out_ground',
     emoji: '⬇️',

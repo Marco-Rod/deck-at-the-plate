@@ -45,6 +45,7 @@ _DESCRIPTIONS: Dict[Any, str] = {
     Event.STRIKE_LOOKING: "Lanzamiento en la zona. ¡Strike cantado!",
     Event.STRIKE_SWINGING: "Swing abanicado. ¡Strike!",
     Event.OUT_GROUND: "Roletazo al cuadro para out.",
+    Event.SACRIFICE_FLY: "¡Elevado de sacrificio! El corredor de tercera anota.",
     Event.OUT_FLY: "Elevado de rutina atrapado en el jardín.",
     Event.FOUL: "Batazo de foul.",
     Event.BALL: "Bola.",
@@ -178,7 +179,7 @@ def _advance_runners_and_score(
     """
     FASE 3: avanza corredores y anota carreras cuando el at-bat terminó con un
     evento que mueve corredores. Retorna el evento final (puede ajustarse a
-    DOUBLE_PLAY).
+    DOUBLE_PLAY o SACRIFICE_FLY).
     """
     if final_event == Event.STRIKEOUT:
         return final_event
@@ -209,6 +210,8 @@ def _advance_runners_and_score(
     if event_adjusted == Event.DOUBLE_PLAY:
         game.outs += 1  # Segundo out del doble play
         final_event = Event.DOUBLE_PLAY
+    elif event_adjusted == Event.SACRIFICE_FLY:
+        final_event = Event.SACRIFICE_FLY
 
     # Inning-Ending Double Play Rule: una carrera SOLO cuenta si cruza home
     # ANTES del 3er out. Si el 3er out se completa en el DP, las carreras se anulan.
@@ -255,6 +258,8 @@ def _describe_event(final_event: str, state: Dict[str, Any]) -> str:
     """Genera la descripción legible del evento final."""
     if final_event == Event.GAME_OVER:
         return state.get("winner_message", "¡Fin del juego!")
+    if final_event == Event.OUT_GROUND and state.get("last_runs_scored"):
+        return "Roletazo al cuadro para out, pero el corredor de tercera anota."
     return _DESCRIPTIONS.get(final_event, final_event)
 
 

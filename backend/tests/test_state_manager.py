@@ -238,3 +238,32 @@ def test_sacrifice_bunt_with_two_outs_does_not_score():
     result = process_at_bat_transition(game, "OUT_GROUND", state, sacrifice_bunt=True)
     assert result.inning_ended is True
     assert game.score_away == 0
+
+
+def test_sacrifice_fly_scores_and_counts_one_out(monkeypatch):
+    monkeypatch.setattr("app.engine.runner_manager.random.random", lambda: 0.0)
+    game = make_game(outs=1)
+    state = make_state(runners={"1b": None, "2b": None, "3b": "R3"})
+    result = process_at_bat_transition(game, "OUT_FLY", state)
+    assert result.final_event == Event.SACRIFICE_FLY
+    assert (game.outs, game.score_away, state["last_runs_scored"]) == (2, 1, 1)
+    assert "sacrificio" in result.description
+
+
+def test_sacrifice_fly_can_end_the_game(monkeypatch):
+    monkeypatch.setattr("app.engine.runner_manager.random.random", lambda: 0.0)
+    game = make_game(current_inning=9, is_top_inning=False, score_home=1, score_away=1)
+    state = make_state(runners={"1b": None, "2b": None, "3b": "R3"})
+    result = process_at_bat_transition(game, "OUT_FLY", state)
+    assert result.final_event == Event.GAME_OVER
+    assert state["last_play_event"] == Event.SACRIFICE_FLY
+
+
+def test_run_scoring_ground_out_says_so(monkeypatch):
+    monkeypatch.setattr("app.engine.runner_manager.random.random", lambda: 0.0)
+    game = make_game()
+    state = make_state(runners={"1b": None, "2b": None, "3b": "R3"})
+    result = process_at_bat_transition(game, "OUT_GROUND", state)
+    assert result.final_event == Event.OUT_GROUND
+    assert game.score_away == 1
+    assert "anota" in result.description

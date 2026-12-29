@@ -72,6 +72,17 @@ export const EVENT_SEQUENCES: Record<string, EventSequence> = {
       { name: 'close-modal', delay: 2800 },
     ],
   },
+  SACRIFICE_FLY: {
+    displayDuration: 2600,
+    steps: [
+      { name: 'show-modal', delay: 0 },
+      { name: 'update-score', delay: 2700 },
+      { name: 'update-outs', delay: 2700 },
+      { name: 'update-runners', delay: 2800 },
+      { name: 'load-next-batter', delay: 2900 },
+      { name: 'close-modal', delay: 3000 },
+    ],
+  },
   OUT_GROUND: {
     displayDuration: 2400,
     steps: [

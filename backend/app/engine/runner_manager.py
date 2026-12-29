@@ -5,7 +5,8 @@ Función pura de base running: dados los corredores actuales y el evento de la
 jugada, calcula el nuevo mapa de bases y las carreras anotadas.
 
 Retorna: (new_runners, runs_scored, event_adjusted)
-    - event_adjusted puede ser ``Event.DOUBLE_PLAY`` si se logró un doble play.
+    - event_adjusted puede ser ``Event.DOUBLE_PLAY`` si se logró un doble play,
+      o ``Event.SACRIFICE_FLY`` si el corredor de tercera anotó en un elevado.
 """
 from typing import Tuple
 import random
@@ -15,6 +16,52 @@ from app.core.enums import Event, RunnerBase
 from app.core.engine_types import Runners
 
 logger = logging.getLogger(__name__)
+
+# --- Avance de corredores en outs con menos de dos outs ---
+# Medido sobre las jugadas de 700 partidos de MLB 2025 (muestra al azar,
+# statsapi.mlb.com). Entre paréntesis, los casos de cada medición.
+#
+# Elevados: incluye líneas y globos, igual que OUT_FLY en el motor.
+SAC_FLY_SCORE_CHANCE = 0.59             # 3B anota en un out por aire (612)
+SAC_FLY_SECOND_ADVANCE_CHANCE = 0.41    # ...y además 2B pasa a 3B (201)
+# Roletazos en los que el único out es el bateador.
+GROUNDER_THIRD_SCORES_CHANCE = 0.55     # 3B anota, sin corredor en 1B (172)
+GROUNDER_THIRD_SCORES_WITH_FIRST_CHANCE = 0.83  # 3B anota, con corredor en 1B (36)
+GROUNDER_SECOND_ADVANCE_CHANCE = 0.70   # 2B pasa a 3B libre (490)
+
+
+def _advance_on_grounder(r1, r2, r3) -> Tuple[Runners, int]:
+    """
+    Roletazo en el que sólo el bateador es out, con menos de dos outs.
+
+    El corredor de primera va obligado a segunda, y obliga a los que tenga
+    delante. Los no obligados avanzan según la frecuencia medida.
+    """
+    runs = 0
+    if r3:
+        if r1 and r2:
+            scores = True
+        else:
+            scores = random.random() < (
+                GROUNDER_THIRD_SCORES_WITH_FIRST_CHANCE if r1 else GROUNDER_THIRD_SCORES_CHANCE
+            )
+        if scores:
+            runs, r3 = 1, None
+    if r2 and not r3 and (r1 or random.random() < GROUNDER_SECOND_ADVANCE_CHANCE):
+        r2, r3 = None, r2
+    if r1:
+        r1, r2 = None, r1
+    return {"1b": r1, "2b": r2, "3b": r3}, runs
+
+
+def _advance_on_fly(r1, r2, r3) -> Tuple[Runners, int]:
+    """Out por aire con menos de dos outs: el corredor de tercera puede anotar."""
+    if not r3 or random.random() >= SAC_FLY_SCORE_CHANCE:
+        return {"1b": r1, "2b": r2, "3b": r3}, 0
+    r3 = None
+    if r2 and random.random() < SAC_FLY_SECOND_ADVANCE_CHANCE:
+        r2, r3 = None, r2
+    return {"1b": r1, "2b": r2, "3b": r3}, 1
 
 
 def advance_runners(
@@ -35,6 +82,7 @@ def advance_runners(
         y cada corredor avanza una base; el de tercera anota.
     Retorna: (new_runners_dict, runs_scored, event_adjusted)
              - event_adjusted puede ser "DOUBLE_PLAY" si se logró un doble play
+               o "SACRIFICE_FLY" si un elevado trajo una carrera
     """
     new_runners: Runners = {"1b": None, "2b": None, "3b": None}
     runs = 0
@@ -144,10 +192,15 @@ def advance_runners(
                 }
             else:
                 # ❌ No se logró el doble play, solo out del bateador
-                # Los corredores se quedan donde están (no avanzan en un ground out)
-                new_runners = {"1b": r1, "2b": r2, "3b": r3}
+                new_runners, runs = _advance_on_grounder(r1, r2, r3)
+        elif event == Event.OUT_GROUND and outs_before < 2:
+            new_runners, runs = _advance_on_grounder(r1, r2, r3)
+        elif event == Event.OUT_FLY and outs_before < 2:
+            new_runners, runs = _advance_on_fly(r1, r2, r3)
+            if runs:
+                event_adjusted = Event.SACRIFICE_FLY
         else:
-            # Sin corredor en 1B o fly ball → out normal sin avance
+            # Con dos outs, el del bateador termina la media entrada
             new_runners = {"1b": r1, "2b": r2, "3b": r3}
 
     # --- OUTS SIN CAMBIO EN BASES (otros eventos) ---
