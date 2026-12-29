@@ -130,6 +130,14 @@ export function extractTacticalHand(
   return Array.isArray(hand) ? (hand as string[]) : []
 }
 
+/** Carta que el jugador ya activó en este turno al bate, si la hay. */
+export function extractActiveTactic(state: GameStateWS | null, role: PlayerRole): string | null {
+  const data = (state?.state_data ?? {}) as Record<string, unknown>
+  const active = (data.active_tactics ?? {}) as Record<string, unknown>
+  const id = active[role === 'PITCHER' ? 'pitcher' : 'batter']
+  return typeof id === 'string' ? id : null
+}
+
 export function extractNextBatterId(state: GameStateWS | null): string | null {
   if (!state) return null
   const data = (state.state_data ?? {}) as Record<string, unknown>

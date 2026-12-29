@@ -153,7 +153,6 @@ docker compose exec pwa npm run lint
 | No aparecen franquicias al crear el equipo                   | Todavía no hay un catálogo `ACTIVE`: revisa el reporte del paso 4.                                         |
 | `build-base-catalog` se interrumpió                          | Repite el mismo comando. Si la descarga ya había terminado, agrega `--skip-statcast` para no repetirla.    |
 | `import-career-matchups` termina con error                   | Lo ya descargado queda guardado. Vuelve a ejecutarlo.                                                      |
-| Al usar una carta táctica aparece «Carta táctica no encontrada» | Es un pendiente conocido: una instalación nueva no crea las cartas tácticas. El resto de la partida funciona. |
 | `port is already allocated`                                  | Otro programa usa el puerto 5173, 8000 o 5432. Ciérralo y repite el paso 2.                                |
 
 No uses los scripts de `backend/legacy/seeds` ni los `reset_*.py` y

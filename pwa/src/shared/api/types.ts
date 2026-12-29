@@ -218,6 +218,14 @@ export interface TacticalCard {
   desc: string
 }
 
+/** Carta táctica tal como la publica el servidor. */
+export interface TacticCardInfo {
+  id: string
+  name: string
+  target_role: PlayerRole
+  description: string | null
+}
+
 export interface TeamStatsResponse {
   overall: number
   batting: number

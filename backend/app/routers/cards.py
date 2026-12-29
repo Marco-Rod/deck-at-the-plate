@@ -2,9 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 
-from app.schemas import PlayerCardSchema, TeamBaseSchema, TeamRosterResponseSchema
+from app.schemas import PlayerCardSchema, TacticCardSchema, TeamBaseSchema, TeamRosterResponseSchema
 from app.database import get_db
-from app.repositories.card_repository import get_card_by_id as repo_get_card_by_id
+from app.repositories.card_repository import (
+    find_all_tactic_cards,
+    get_card_by_id as repo_get_card_by_id,
+)
 from app.repositories.team_repository import (
     find_cards_by_team,
     get_all_teams as repo_get_all_teams,
@@ -41,6 +44,13 @@ def get_team_roster(team_id: str, db: Session = Depends(get_db)):
         "total_players": len(players),
         "roster": players,
     }
+
+
+# Va antes de "/{card_id}": si no, se leería como un id.
+@router.get("/tactics", response_model=List[TacticCardSchema])
+def get_tactic_cards(db: Session = Depends(get_db)):
+    """Cartas tácticas con su nombre, rol y efecto."""
+    return find_all_tactic_cards(db)
 
 
 @router.get("/{card_id}", response_model=PlayerCardSchema)

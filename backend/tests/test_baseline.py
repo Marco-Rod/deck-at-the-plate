@@ -4,7 +4,7 @@ Gate de cierre: "un entorno donde una misma seed/fixture produzca el mismo
 escenario base" y "no cambiar reglas durante la auditoría". Este módulo
 verifica que:
 
-    1. El esquema sigue siendo alembic head (``0047``).
+    1. El esquema sigue siendo alembic head (``0048``).
     2. El ancla histórica de CALIBRATED-BASELINE-v1 sigue congelada, y el
        build/rules del runtime se gestionan por separado.
     3. Cada escenario canónico F01..F08 es reproducible (dos builds idénticos).
@@ -94,12 +94,11 @@ def _alembic_heads(versions_dir: Path) -> set[str]:
     return revisions - parents
 
 
-def test_schema_head_congelado_es_0047():
-    # 0047 = 0047_situational_clutch (marcador y corredores en
-    # raw_pitch_events, turnos bajo presión en batter_season_stats). Único head: la cadena de down_revision sigue lineal.
+def test_schema_head_congelado_es_0048():
+    # 0048 = 0048_default_tactic_cards (cartas tácticas t1 a t4). Único head: la cadena de down_revision sigue lineal.
     versions_dir = Path(__file__).resolve().parent.parent / "alembic" / "versions"
     heads = _alembic_heads(versions_dir)
-    assert heads == {"0047"}, f"heads inesperados: {heads}"
+    assert heads == {"0048"}, f"heads inesperados: {heads}"
 
 
 def test_ancla_historica_de_calibrated_baseline_v1_no_se_mueve():
@@ -121,7 +120,7 @@ def test_engine_build_refleja_el_runtime_productivo_actual():
     # Bump 2026-12-29: historial directo de carrera.
     # Bump 2026-12-29: elevado de sacrificio y avance en roletazos.
     # Bump 2026-12-29: out forzado en segunda.
-    assert ENGINE_BUILD == "engine-20261229-frecuencias"
+    assert ENGINE_BUILD == "engine-20261229-tacticas"
     # El ancla congelada y el runtime son valores distintos por construcción.
     assert ENGINE_BUILD != CALIBRATED_BASELINE_V1_ENGINE_BUILD
 

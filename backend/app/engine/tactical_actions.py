@@ -109,19 +109,21 @@ def activate_tactic(
     player_role: str,
     tactic_id: str,
     tactic_category: str,
+    tactic_role: str,
     current_inning: int,
     is_top_inning: bool,
 ) -> Tuple[bool, str | None]:
     """
     Valida y aplica el uso de una carta táctica para el turno actual.
 
-    La carta debe estar en la mano del jugador y, si pertenece a la categoría
+    La carta debe estar en la mano del jugador y ser de su rol actual; si pertenece a la categoría
     EXTRA_INNINGS, solo puede activarse desde la entrada
     ``EXTRA_INNINGS_MIN_INNING`` en adelante.
 
     Retorna ``(ok, code)``:
       - ``(True, None)``: la carta se activó (``state`` mutado).
-      - ``(False, code)`` con ``code`` ∈ {"invalid_role", "not_in_hand", "extra_innings"}.
+      - ``(False, code)`` con ``code`` ∈ {"invalid_role", "not_in_hand", "wrong_role",
+        "extra_innings"}.
     """
     role = player_role.upper()
     if role == "BATTER":
@@ -139,6 +141,10 @@ def activate_tactic(
 
     if tactic_id not in player_hand:
         return False, "not_in_hand"
+
+    # El motor ignora los efectos del otro rol: la carta se gastaría sin servir.
+    if tactic_role.upper() != role:
+        return False, "wrong_role"
 
     if tactic_category == "EXTRA_INNINGS" and current_inning < EXTRA_INNINGS_MIN_INNING:
         return False, "extra_innings"

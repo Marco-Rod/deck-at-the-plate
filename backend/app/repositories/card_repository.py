@@ -41,6 +41,11 @@ def get_tactic_card_by_id(db, card_id) -> "TacticCard | None":
     return db.query(TacticCard).filter(TacticCard.id == card_id).first()
 
 
+def find_all_tactic_cards(db) -> Sequence["TacticCard"]:
+    """Retorna todas las cartas tácticas, ordenadas por id."""
+    return db.query(TacticCard).order_by(TacticCard.id).all()
+
+
 def find_pitchers_for_team(
     db,
     team_ref: str | None,

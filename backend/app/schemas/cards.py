@@ -13,6 +13,15 @@ class TeamBaseSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class TacticCardSchema(BaseModel):
+    id: str
+    name: str
+    target_role: str
+    description: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class PitchAttributeSchema(BaseModel):
     pitch_type: str = Field(..., example="4-SEAM")
     # El repertorio V1 identifica los pitcheos reales y su uso, pero todavía

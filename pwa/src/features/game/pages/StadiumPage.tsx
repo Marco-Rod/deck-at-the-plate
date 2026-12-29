@@ -9,7 +9,7 @@ import { useEventSequencer } from '@/features/game/hooks/useEventSequencer'
 import { normalizeEventName } from '@/features/game/lib/eventNormalizer'
 import { isIntroShown, markIntroShown } from '@/features/game/lib/persistence'
 import { getTeam } from '@/features/team/api'
-import { getCard } from '@/features/cards/api'
+import { getCard, getTacticCards } from '@/features/cards/api'
 import { PitchSelectorPanel } from '@/features/game/components/pitch/PitchSelectorPanel'
 import { GameIntroModal } from '@/features/game/components/modals/GameIntroModal'
 import { PlayResultOverlay } from '@/features/game/components/modals/PlayResultOverlay'
@@ -38,6 +38,7 @@ import {
   type SelectableSwing,
 } from '@/features/game/components/stadium/SwingSelector'
 import {
+  extractActiveTactic,
   extractLineupIds,
   extractNextBatterId,
   extractTacticalHand,
@@ -49,8 +50,9 @@ import {
   toPitcherSummary,
   type IntroPlayer,
 } from '@/features/game/lib/stadiumData'
+import { ApiError } from '@/shared/api/errors'
 import { acknowledgePitcherChange, getAvailablePitchers } from '@/features/game/api'
-import type { GameStateWS, PlayerCard, PlayerGameData } from '@/shared/api/types'
+import type { GameStateWS, PlayerCard, PlayerGameData, PlayerRole, TacticCardInfo } from '@/shared/api/types'
 
 // ============================================================================
 // Helpers
@@ -86,7 +88,9 @@ export function StadiumPage() {
   const [selectedZone, setSelectedZone] = useState<number>(5)
   const [selectedSwing, setSelectedSwing] = useState<SelectableSwing>('NORMAL')
   const [pitchSelectorOpen, setPitchSelectorOpen] = useState(false)
-  const [selectedTacticalId, setSelectedTacticalId] = useState<string | null>(null)
+  const [selectedTactic, setSelectedTactic] = useState<{ id: string; role: PlayerRole } | null>(null)
+  const [tacticCards, setTacticCards] = useState<Record<string, TacticCardInfo>>({})
+  const isPlayingRef = useRef(false)
   const [selectedPitch, setSelectedPitch] = useState<string>('')
   const [showQuit, setShowQuit] = useState(false)
   const [isQuitting, setIsQuitting] = useState(false)
@@ -123,6 +127,7 @@ export function StadiumPage() {
     error,
     sendPitch,
     sendSwing,
+    sendTactic,
     sendChangePitcher,
     sendAcknowledgePitcherChange,
   } = useGameSocket(gameId, {
@@ -220,6 +225,24 @@ export function StadiumPage() {
     () => extractTacticalHand(game, userRole).slice(0, 3),
     [game, userRole],
   )
+
+  const activeTacticId = extractActiveTactic(game, role)
+  // Una carta elegida sólo vale para el rol con el que se eligió.
+  const selectedTacticalId = selectedTactic?.role === role ? selectedTactic.id : null
+  const setSelectedTacticalId = (id: string | null) => setSelectedTactic(id == null ? null : { id, role })
+
+  useEffect(() => {
+    let active = true
+    // Sin el catálogo las cartas muestran su id; el servidor valida igual.
+    getTacticCards()
+      .then((cards) => {
+        if (active) setTacticCards(Object.fromEntries(cards.map((card) => [card.id, card])))
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   // La API de estado en vivo sólo contiene el mínimo para resolver el turno.
   // Conservamos la carta completa por id para que la UI de juego mantenga la
@@ -375,11 +398,38 @@ export function StadiumPage() {
     }
   }, [inningTransition, isConnected, modalResult])
 
-  const handlePlay = () => {
+  const activateSelectedTactic = async (): Promise<boolean> => {
+    if (selectedTacticalId == null) return true
+    try {
+      await sendTactic(selectedTacticalId, role)
+      return true
+    } catch (tacticError) {
+      useGameStore
+        .getState()
+        .setError(tacticError instanceof ApiError ? tacticError.message : t('game.tactic_error'))
+      return false
+    } finally {
+      setSelectedTacticalId(null)
+    }
+  }
+
+  const handlePlay = async () => {
+    // Activar la carta tarda una petición: sin esto, un segundo toque lanzaría antes.
+    if (isPlayingRef.current) return
+    isPlayingRef.current = true
+    try {
+      await playTurn()
+    } finally {
+      isPlayingRef.current = false
+    }
+  }
+
+  const playTurn = async () => {
     if (role === 'PITCHER') {
       setPitchSelectorOpen(false)
     }
     if (!game || !displayedGame) return
+    if (!(await activateSelectedTactic())) return
     if (role === 'PITCHER') {
       const pitchType = selectedPitch || (pitcher.repertoire?.[0]?.pitch_type ?? '4FB')
       void sendPitch(selectedZone, pitchType)
@@ -740,6 +790,9 @@ export function StadiumPage() {
                 >
                   <TacticalCardsArea
                     hand={tacticalHand}
+                    cards={tacticCards}
+                    role={role}
+                    activeTacticId={activeTacticId}
                     selectedTacticalId={selectedTacticalId}
                     disabled={Boolean(modalResult)}
                     onSelect={setSelectedTacticalId}
@@ -755,7 +808,7 @@ export function StadiumPage() {
                 >
                   <LanzarButton
                     label={t('game.tactic_pitch')}
-                    onClick={() => !modalResult && handlePlay()}
+                    onClick={() => !modalResult && void handlePlay()}
                   />
                 </motion.div>
               </div>
@@ -773,6 +826,9 @@ export function StadiumPage() {
                   <div className="hidden desktop:block">
                     <TacticalCardsArea
                       hand={tacticalHand}
+                      cards={tacticCards}
+                      role={role}
+                      activeTacticId={activeTacticId}
                       selectedTacticalId={selectedTacticalId}
                       disabled={Boolean(modalResult)}
                       onSelect={setSelectedTacticalId}
@@ -796,7 +852,7 @@ export function StadiumPage() {
                 >
                   <LanzarButton
                     label={t(SWING_ACTION_KEYS[selectedSwing])}
-                    onClick={() => !modalResult && handlePlay()}
+                    onClick={() => !modalResult && void handlePlay()}
                   />
                 </motion.div>
               </div>

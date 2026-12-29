@@ -45,10 +45,11 @@ import app.models  # noqa: F401
 # 0042 → 0043 (GAMEPLAY-PROVENANCE-001, columnas de provenance en game_sessions)
 # 0043 → 0044 (RUNTIME TELEMETRY P5-A, game_event_logs.sequence_no),
 # 0044 → 0045 (fechas de game_sessions para retomar la partida pendiente),
-# 0045 → 0046 (game_sessions.discarded_at, para descartarla) y ahora
-# 0046 → 0047 (marcador, corredores y turnos bajo presión para Clutch). El esquema es el contenedor; los mecanismos congelados son los de ENGINE_BUILD.
+# 0045 → 0046 (game_sessions.discarded_at, para descartarla),
+# 0046 → 0047 (marcador, corredores y turnos bajo presión para Clutch) y ahora
+# 0047 → 0048 (datos de las cartas tácticas predeterminadas). El esquema es el contenedor; los mecanismos congelados son los de ENGINE_BUILD.
 BASELINE_COMMIT = "4ee14a8"
-SCHEMA_HEAD = "0047"
+SCHEMA_HEAD = "0048"
 
 START = dt.date(2026, 8, 25)
 END = dt.date(2026, 9, 2)
