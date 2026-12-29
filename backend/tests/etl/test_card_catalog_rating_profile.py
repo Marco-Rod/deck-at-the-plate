@@ -370,7 +370,14 @@ def test_two_way_gana_perfil_del_rol_primario_bateador(db):
     assert cards[0].generation_profile_id != pitcher_profile.id
 
 
-def _publish_twp(db, *, ineligible_role=None, roster_position="Y"):
+def _publish_twp(
+    db,
+    *,
+    ineligible_role=None,
+    roster_position="Y",
+    batter_rating=None,
+    populations=None,
+):
     """Publica un TWP con ambos perfiles y eligibility materializada."""
     edition = _base_policy_edition(db, "2026_BASE_TWP")
     _, player, player_season, edition = _publication_context(
@@ -378,9 +385,25 @@ def _publish_twp(db, *, ineligible_role=None, roster_position="Y"):
     )
     db.query(SourceTeamRosterMember).update({"position": roster_position})
     batter = _batter_ratings(db, player)
-    _generation_profile(db, player_season, batter)
+    if batter_rating is not None:
+        # Con los cuatro atributos iguales, el overall de bateo es ese valor.
+        for name in ("contact", "power", "vision", "clutch", "overall"):
+            setattr(batter, f"{name}_rating", batter_rating)
+    batter_profile = _generation_profile(db, player_season, batter)
     pitcher = _pitcher_ratings(db, player)
     pitcher_profile = _pitcher_profile(db, player_season, pitcher)
+    if populations is not None:
+        edition.rarity_policy_version = RARITY_POLICY_VERSION
+        for role, role_profile in (
+            ("BATTER", batter_profile),
+            ("PITCHER", pitcher_profile),
+        ):
+            distribution = _rating_distribution(
+                db, role=role, histogram=populations[role]
+            )
+            role_profile.calculation_metadata = {
+                "rating_distribution_id": distribution.id
+            }
     for ratings in (batter, pitcher):
         result = generate_card_rating_profile(
             db, source_player_ratings_id=ratings.id, card_edition_id=edition.id
@@ -416,6 +439,34 @@ def test_twp_publica_una_carta_con_pitcheo_y_bateo(db, roster_position):
     assert card.is_batter and card.is_pitcher
     assert (card.contact, card.power, card.vision, card.clutch) == (56, 68, 66, 70)
     assert (card.velocity, card.control, card.movement, card.stuff) == (78, 72, 70, 74)
+    assert card.generation_profile_id == pitcher_profile.id
+
+
+# El pitcher del fixture tiene overall 73 según card-overall-1.0.
+@pytest.mark.parametrize(
+    ("batter_rating", "expected_overall", "expected_rarity"),
+    [
+        (90, 90, CardRarity.DIAMOND),  # gana el bateo, con su propia población
+        (60, 73, CardRarity.COMMON),  # gana el pitcheo aunque el bateo sea DIAMOND
+        (73, 73, CardRarity.DIAMOND),  # empate: gana la rareza mayor
+    ],
+)
+def test_twp_toma_overall_y_rareza_del_mejor_rol(
+    db, batter_rating, expected_overall, expected_rarity
+):
+    result, cards, pitcher_profile = _publish_twp(
+        db,
+        batter_rating=batter_rating,
+        populations={
+            "BATTER": {"50": 99, str(batter_rating): 1},
+            "PITCHER": {"73": 1, "95": 99},
+        },
+    )
+
+    assert result.status == "ACTIVE"
+    card = cards[0]
+    assert (card.overall, card.rarity) == (expected_overall, expected_rarity)
+    assert (card.contact, card.velocity) == (batter_rating, 78)
     assert card.generation_profile_id == pitcher_profile.id
 
 
