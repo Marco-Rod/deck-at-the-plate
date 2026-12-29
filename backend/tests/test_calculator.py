@@ -19,7 +19,7 @@ from app.engine.calculator import _resolve_play_outcome, calculate_play_outcome
 
 
 DEFAULT_PITCHER = {"velocidad": 50, "control": 50, "movimiento": 50}
-DEFAULT_BATTER = {"contacto": 50, "poder": 50, "vision": 50}
+DEFAULT_BATTER = {"contacto": 50, "poder": 70, "vision": 50}
 
 
 def _uniform_sequence(values):
@@ -174,11 +174,11 @@ def test_power_swing_increases_whiff(monkeypatch):
 # ---------------------------------------------------------------------------
 
 BABIP_CASES = [
-    (50, [80.0, 70.0], "HIT_1B"),   # power 70 en 63–85
-    (50, [90.0, 88.0], "HIT_2B"),   # 88 en 85–93
-    (50, [90.0, 94.0], "HIT_3B"),   # 94 en 93–96
-    (50, [80.0, 40.0], "OUT_GROUND"),  # 40 en 25–63
-    (50, [80.0, 10.0], "OUT_FLY"),   # 10 <= 25
+    (70, [80.0, 70.0], "HIT_1B"),   # power 70 en 63–85
+    (70, [90.0, 88.0], "HIT_2B"),   # 88 en 85–93
+    (70, [90.0, 94.0], "HIT_3B"),   # 94 en 93–96
+    (70, [80.0, 40.0], "OUT_GROUND"),  # 40 en 25–63
+    (70, [80.0, 10.0], "OUT_FLY"),   # 10 <= 25
 ]
 
 
@@ -196,8 +196,8 @@ def test_babip_thresholds(monkeypatch):
 
 
 def test_home_run_threshold(monkeypatch):
-    # power_score = (99-50)*0.4 + 80 = 99.6 > 96
-    monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0, 80.0]))
+    # power_score = (99-70)*0.4 + 85 = 96.6 > 96
+    monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0, 85.0]))
     monkeypatch.setattr(random, "random", _no_foul)
     event, _ = calculate_play_outcome(
         DEFAULT_PITCHER,
@@ -222,8 +222,8 @@ def test_matched_zone_and_pitch_gives_bonus(monkeypatch):
 
 
 def test_tactics_modifiers_scale_power(monkeypatch):
-    # batter_pwr 2.0: (50*2-50)*0.4 = 20 + 90 = 110 -> HOME_RUN
-    monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0, 90.0]))
+    # batter_pwr 2.0: (70*2-70)*0.4 = 28 + 70 = 98 -> HOME_RUN
+    monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0, 70.0]))
     monkeypatch.setattr(random, "random", _no_foul)
     event, _ = calculate_play_outcome(
         DEFAULT_PITCHER,
@@ -233,6 +233,50 @@ def test_tactics_modifiers_scale_power(monkeypatch):
         tactics_modifiers={"batter_pwr": 2.0},
     )
     assert event == "HOME_RUN"
+
+
+def _hit_with(poder, draw, monkeypatch, **kwargs):
+    monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0, draw]))
+    monkeypatch.setattr(random, "random", _no_foul)
+    return calculate_play_outcome(
+        DEFAULT_PITCHER,
+        {"contacto": 50, "poder": poder, "vision": 50},
+        {"pitch_type": "4-SEAM", "zone": 5},
+        {"swing_type": "NORMAL", "guessed_zone": None, "guessed_pitch": None},
+        **kwargs,
+    ).event
+
+
+def test_poder_promedio_no_da_bono(monkeypatch):
+    # 70 es el centro de los ratings: el umbral de jonrón queda en el draw 96.
+    assert _hit_with(70, 95.9, monkeypatch) == "HIT_3B"
+    assert _hit_with(70, 96.1, monkeypatch) == "HOME_RUN"
+    assert _hit_with(50, 96.1, monkeypatch) == "HIT_2B"
+
+
+def _matchup(whiff=0.0, power=0.0):
+    return {"batter_side": "L", "pitcher_hand": "R",
+            "whiff_points": whiff, "power_points": power}
+
+
+def test_ajuste_por_mano_mueve_la_calidad_del_batazo(monkeypatch):
+    assert _hit_with(70, 95.0, monkeypatch) == "HIT_3B"
+    assert _hit_with(70, 95.0, monkeypatch, matchup_modifiers=_matchup(power=2)) == "HOME_RUN"
+    assert _hit_with(70, 95.0, monkeypatch, matchup_modifiers=_matchup(power=-3)) == "HIT_2B"
+
+
+def test_ajuste_por_mano_mueve_el_abanicado(monkeypatch):
+    # Umbral base 32.0 con todo en 50: un draw de 33 sólo abanica con ajuste.
+    for whiff, expected in ((0.0, "FOUL"), (2.0, "STRIKE_SWINGING")):
+        monkeypatch.setattr(random, "uniform", _uniform_sequence([33.0]))
+        monkeypatch.setattr(random, "random", lambda: 0.0)
+        event, _ = calculate_play_outcome(
+            DEFAULT_PITCHER, DEFAULT_BATTER,
+            {"pitch_type": "4-SEAM", "zone": 5},
+            {"swing_type": "NORMAL", "guessed_zone": None, "guessed_pitch": None},
+            matchup_modifiers=_matchup(whiff=whiff),
+        )
+        assert event == expected
 
 
 # ---------------------------------------------------------------------------

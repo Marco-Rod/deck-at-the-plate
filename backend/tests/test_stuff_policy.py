@@ -100,7 +100,7 @@ WHIFF_CHANCE = 32.0
 def _batted_ball(stuff, uniform_draw, swing="NORMAL"):
     """Fuerza un BIP (no whiff, no foul) y devuelve el evento resultante.
 
-    pwr=70 ⇒ ``power_score = (70-50)*0.4 + draw = 8.0 + draw``, sin bono de
+    pwr=70 ⇒ ``power_score = (70-70)*0.4 + draw = draw``, sin bono de
     zona/tipo (el swing no adivina), así que el power_score final es una
     función cerrada y conocida del draw y del Stuff.
 
@@ -283,9 +283,11 @@ class TestT3Fatigue:
         assert list(params) == [
             "foul_chance", "swing_type", "con", "pwr", "vel", "mov",
             "zone_matched", "pitch_matched", "effective_stuff", "_trace",
+            "matchup_modifiers",
         ]
         assert params["effective_stuff"].default == STUFF_BASELINE
         assert params["_trace"].default is None
+        assert params["matchup_modifiers"].default is None
 
 
 # ---------------------------------------------------------------------------
@@ -304,18 +306,18 @@ class TestAnclasSupresion:
         assert stuff_power_suppression(45) == ANCHOR_DELTA == 7.5
 
     def test_t4_baseline_no_mueve_el_bip(self):
-        # pwr=70, draw=90.0 ⇒ power_score = 98.0 → HOME_RUN
-        assert _batted_ball(70, 90.0).event == "HOME_RUN"
+        # pwr=70, draw=98.0 ⇒ power_score = 98.0 → HOME_RUN
+        assert _batted_ball(70, 98.0).event == "HOME_RUN"
 
     def test_t5_stuff_95_baja_el_bip_de_hr_a_2b(self):
         # Mismo draw: 98.0 - 7.5 = 90.5 → cae por debajo de 93 (3B) y por encima
         # de 85 ⇒ HIT_2B. Exactamente los 7.5 del contrato.
-        assert _batted_ball(95, 90.0).event == "HIT_2B"
+        assert _batted_ball(95, 98.0).event == "HIT_2B"
 
     def test_t6_stuff_45_sube_el_bip_de_3b_a_hr(self):
         # Mismo draw: 94.0 + 7.5 = 101.5 → HOME_RUN.
-        assert _batted_ball(70, 86.0).event == "HIT_3B"
-        assert _batted_ball(45, 86.0).event == "HOME_RUN"
+        assert _batted_ball(70, 94.0).event == "HIT_3B"
+        assert _batted_ball(45, 94.0).event == "HOME_RUN"
 
     def test_t5_t6_orden_de_supresion(self):
         # Stuff 45 < 70 < 95 ⇒ power_score final 45 > 70 > 95 para el mismo draw.

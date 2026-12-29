@@ -59,6 +59,7 @@ def _capture_resolve_swing(monkeypatch, pitch_counts):
         pitch_selected,
         swing_selected,
         tactics_modifiers=None,
+        matchup_modifiers=None,
     ):
         captured["pitcher_attrs"] = pitcher_attrs
         captured["pitch_selected"] = pitch_selected

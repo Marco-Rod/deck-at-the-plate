@@ -43,15 +43,19 @@ convertiría la provenance en una mentira: el runtime ya no sería ese build.
   ponches, doble play con dos outs, corredor de extra innings del equipo
   equivocado, toque con corredor en tercera y robos imposibles. Son
   correcciones de errores: las reglas y las probabilidades NO cambian.
+- ``ENGINE_BUILD`` → ``engine-20261229-manos`` y ``GAMEPLAY_RULES_VERSION`` →
+  ``rules-1.1``: el Poder neutro pasa de 50 a 70, el centro real de las cartas,
+  y cada turno considera el desempeño contra zurdos o derechos. Las
+  probabilidades SÍ cambian, por eso también se mueven las reglas.
 - ``ENGINE_VERSION`` nace como ``engine-1.0``: todavía no existe una versión
   semántica real del motor, pero reservarla ahora evita otra migración.
 """
 
-ENGINE_BUILD = "engine-20261229-reglas"
+ENGINE_BUILD = "engine-20261229-manos"
 
 ENGINE_VERSION = "engine-1.0"
 
-GAMEPLAY_RULES_VERSION = "rules-1.0"
+GAMEPLAY_RULES_VERSION = "rules-1.1"
 
 # Revisión congelada de CALIBRATED-BASELINE-v1 (003A). No representa el runtime
 # actual; es la referencia histórica contra la que se compara.
