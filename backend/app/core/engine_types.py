@@ -64,6 +64,18 @@ class TacticsModifiers(TypedDict, total=False):
     pitcher_ctl: float
 
 
+class MatchupModifiers(TypedDict):
+    """Ajustes propios del cruce bateador-pitcher (ver ``app.engine.platoon``).
+
+    Son aditivos y 0.0 es neutro. Los lados se conservan para la telemetría.
+    """
+
+    batter_side: str
+    pitcher_hand: str
+    whiff_points: float
+    power_points: float
+
+
 Runners = TypedDict(
     "Runners",
     {

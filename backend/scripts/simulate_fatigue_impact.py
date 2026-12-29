@@ -36,6 +36,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.enums import Event, PitchType, SwingType
 from app.engine.calculator import (
+    POWER_BASELINE,
+    POWER_WEIGHT,
     _resolve_play_outcome,
     _contact_foul_probability,
     calculate_play_outcome,
@@ -462,7 +464,7 @@ def _resolve_play_outcome_stuff(
             FOUL_ON_CONTACT_CHANCE, zone_matched, pitch_matched):
         return Event.FOUL, "Batazo de foul."
 
-    power_score = (pwr - 50) * 0.4 + random.uniform(0, 100)
+    power_score = (pwr - POWER_BASELINE) * POWER_WEIGHT + random.uniform(0, 100)
     if zone_matched and pitch_matched:
         power_score += 15.0
     power_score += power_add

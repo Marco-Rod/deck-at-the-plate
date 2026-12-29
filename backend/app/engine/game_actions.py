@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Callable, Literal
 
 from app.core.card_ratings import pitching_overall
+from app.core.engine_types import MatchupModifiers
 from app.core.enums import SwingType
 from app.engine.attribute_mapper import (
     map_card_to_batter_attrs,
@@ -46,6 +47,7 @@ from app.engine.fatigue_manager import (
     get_pitch_threshold,
     get_workload,
 )
+from app.engine.platoon import platoon_modifiers
 from app.engine.state_manager import process_at_bat_transition
 from app.engine.stuff_policy import STUFF_BASELINE
 from app.engine.tactic_resolver import (
@@ -63,6 +65,7 @@ from app.repositories import (
     get_tactic_card_by_id,
     record_game_event,
 )
+from app.repositories.handedness_repository import get_batter_splits, get_pitcher_splits
 from app.repositories.pitch_telemetry_repository import record_pitch_event
 from app.services.card_presenter import build_batter_payload, build_pitcher_payload
 from app.services.pitch_telemetry import (
@@ -264,6 +267,20 @@ def apply_tactic_modifiers(active_tactics: dict, db) -> dict:
             mods = accumulate_tactic_effects(tac.effects, mods, is_pitcher_tactic=True)
 
     return mods
+
+
+def _platoon_for_cards(db, batter_card, pitcher_card) -> MatchupModifiers | None:
+    """Ajuste por manos del duelo; ``None`` si no se conocen ambas manos."""
+    bats = getattr(batter_card, "bat_side", None)
+    throws = getattr(pitcher_card, "throw_hand", None)
+    if bats is None or throws is None:
+        return None
+    return platoon_modifiers(
+        bats=bats,
+        throws=throws,
+        batter_splits=get_batter_splits(db, batter_card.player_season_id),
+        pitcher_splits=get_pitcher_splits(db, pitcher_card.player_season_id),
+    )
 
 
 def _event_value(event) -> str:
@@ -484,6 +501,9 @@ async def resolve_swing(
         # --- 4. Modificadores de cartas tácticas ---
         tactics_modifiers = apply_tactic_modifiers(active_tactics, db)
 
+        # --- 4.5 Ventaja por zurdo o derecho ---
+        matchup_modifiers = _platoon_for_cards(db, batter_card, pitcher_card)
+
         # --- 5. Calcular resultado (con trace, misma resolución bit-exacta) ---
         traced_play = calculate_play_outcome_with_trace(
             pitcher_attrs=pitcher_attrs,
@@ -495,6 +515,7 @@ async def resolve_swing(
                 "guessed_pitch": guessed_pitch,
             },
             tactics_modifiers=tactics_modifiers,
+            matchup_modifiers=matchup_modifiers,
         )
         raw_event, description = traced_play.result
         trace = traced_play.trace

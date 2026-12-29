@@ -30,6 +30,7 @@ import random
 from app.core.enums import Event, PitchType, SwingType
 from app.core.engine_types import (
     BatterAttrs,
+    MatchupModifiers,
     PitchSelection,
     PitcherAttrs,
     PlayResult,
@@ -56,6 +57,12 @@ VISION_TAKE_WEIGHT = 0.002          # Peso de la visión del bateador en strike_
 _ZONE_MATCH_BONUS = 0.12            # Bono por anticipar la zona correcta en TAKE
 FOUL_ON_CONTACT_CHANCE = 0.45       # Foul/contact en los contactos no-limpios (002E-4)
 
+# Poder que no suma ni resta: el centro (P50) de los ratings de las cartas, que
+# van de 40 a 99. Con 50, el bateador promedio recibía un bono de +8 puntos y
+# conectaba el triple de jonrones que en MLB.
+POWER_BASELINE = 70
+POWER_WEIGHT = 0.4                  # power_score por punto de Poder
+
 # La política de Stuff (GAMEPLAY-ENGINE-003B: STUFF_BASELINE,
 # STUFF_POWER_SUPPRESSION, α) NO se re-declara aquí. Vive entera en
 # app/engine/stuff_policy.py y este módulo la importa, para que el número
@@ -68,6 +75,7 @@ def calculate_play_outcome(
     pitch_selected: PitchSelection,
     swing_selected: SwingSelection,
     tactics_modifiers: TacticsModifiers = None,
+    matchup_modifiers: MatchupModifiers | None = None,
 ) -> PlayResult:
     """
     Calcula el resultado de la jugada aplicando RNG ponderado basado en atributos de Statcast.
@@ -85,6 +93,7 @@ def calculate_play_outcome(
                         }
         swing_selected: Diccionario con el tipo de swing y predicción.
         tactics_modifiers: Modificadores aplicados por cartas tácticas.
+        matchup_modifiers: Ajuste por zurdo/derecho; None → sin ajuste.
 
     Retorna: PlayResult(event, description)
 
@@ -94,6 +103,7 @@ def calculate_play_outcome(
     """
     return _resolve_play_outcome(
         pitcher_attrs, batter_attrs, pitch_selected, swing_selected, tactics_modifiers,
+        matchup_modifiers=matchup_modifiers,
     )
 
 
@@ -103,6 +113,7 @@ def calculate_play_outcome_with_trace(
     pitch_selected: PitchSelection,
     swing_selected: SwingSelection,
     tactics_modifiers: TacticsModifiers = None,
+    matchup_modifiers: MatchupModifiers | None = None,
 ) -> TracedPlay:
     """Idéntico a ``calculate_play_outcome`` pero devuelve también el trace.
 
@@ -118,6 +129,7 @@ def calculate_play_outcome_with_trace(
     trace: dict = {}
     result = _resolve_play_outcome(
         pitcher_attrs, batter_attrs, pitch_selected, swing_selected, tactics_modifiers,
+        matchup_modifiers=matchup_modifiers,
         _trace=trace,
     )
     return TracedPlay(result=result, trace=trace)
@@ -132,6 +144,7 @@ def _resolve_play_outcome(
     take_bias: float = None,
     foul_chance: float = None,
     take_floor: float = None,
+    matchup_modifiers: MatchupModifiers | None = None,
     _trace: dict | None = None,
 ) -> PlayResult:
     """Resolución completa de una jugada con knobs LAB (002C-B / 002C-C / 002E-4).
@@ -203,6 +216,7 @@ def _resolve_play_outcome(
             "guessed_pitch": guessed_pitch,
             "actual_zone": actual_zone,
             "actual_pitch": actual_pitch,
+            "handedness": dict(matchup_modifiers) if matchup_modifiers else None,
         }
 
     # Manejo especial de Base por Bolas Intencional
@@ -223,7 +237,7 @@ def _resolve_play_outcome(
     # --- FASE 2/3: SWING → whiff / foul / bola en juego ---
     return _calculate_contact_outcome(
         foul_chance, swing_type, con, pwr, vel, mov, zone_matched, pitch_matched, stuff,
-        _trace,
+        _trace, matchup_modifiers,
     )
 
 
@@ -258,6 +272,7 @@ def _calculate_contact_outcome(
     pitch_matched: bool,
     effective_stuff: float = STUFF_BASELINE,
     _trace: dict | None = None,
+    matchup_modifiers: MatchupModifiers | None = None,
 ) -> PlayResult:
     """FASE 2/3 — SWING: whiff → foul (002C-C) → BABIP.
 
@@ -284,6 +299,11 @@ def _calculate_contact_outcome(
         whiff_base += 8.0  # El swing de poder aumenta la tasa de abanicado
         pwr *= 1.20
 
+    matchup_power = 0.0
+    if matchup_modifiers:
+        whiff_base += matchup_modifiers["whiff_points"]
+        matchup_power = matchup_modifiers["power_points"]
+
     whiff_chance = max(5.0, min(65.0, whiff_base))
 
     # --- Distribución final ex-ante (P5-A, pura; no consume RNG) ---
@@ -292,9 +312,10 @@ def _calculate_contact_outcome(
         whiff_prob = whiff_chance / 100.0
         bip_total = (1.0 - whiff_prob) * (1.0 - foul_effective)
         bip_base = (
-            (pwr - 50) * 0.4
+            (pwr - POWER_BASELINE) * POWER_WEIGHT
             + (15.0 if (zone_matched and pitch_matched) else 0.0)
             + stuff_power_suppression(effective_stuff)
+            + matchup_power
         )
         distribution: dict = {
             Event.STRIKE_SWINGING.value: whiff_prob,
@@ -332,7 +353,7 @@ def _calculate_contact_outcome(
         _trace["draws"].append({"step": "babip", "value": babip_draw})
         _trace["rng_value"] = babip_draw / 100.0
 
-    power_score = (pwr - 50) * 0.4 + babip_draw
+    power_score = (pwr - POWER_BASELINE) * POWER_WEIGHT + babip_draw
 
     if zone_matched and pitch_matched:
         power_score += 15.0
@@ -343,6 +364,7 @@ def _calculate_contact_outcome(
     # zona+pitch y las dos rutas dejan de ser comparables (y la comparación es
     # justo el contrato S1). Stuff alto resta poder; Stuff bajo lo suma.
     power_score += stuff_power_suppression(effective_stuff)
+    power_score += matchup_power
 
     if power_score > 96.0:
         return PlayResult(Event.HOME_RUN, "¡Enorme batazo por todo el jardín central! ¡HOME RUN!")
