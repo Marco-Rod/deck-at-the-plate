@@ -196,6 +196,20 @@ def test_elevado_de_sacrificio_impulsa_sin_contar_turno_oficial(monkeypatch, db)
     assert (stats["at_bats"], stats["rbi"]) == (0, 1)
 
 
+def test_out_forzado_cuenta_turno_oficial_sin_hit(monkeypatch, db):
+    from app.repositories import get_game_box_score
+
+    draws = iter([0.99, 0.0])  # sin doble play; out forzado
+    monkeypatch.setattr("app.engine.runner_manager.random.random", lambda: next(draws))
+    game = fixtures.make_game()
+    state = fixtures.make_state(runners={"1b": "R1", "2b": None, "3b": "R3"})
+    batter = state["active_batter"]
+    _play(monkeypatch, db, game, state, "NORMAL", "OUT_GROUND")
+    assert _rows(db) == [("FORCE_OUT", 1, 1)]
+    stats = get_game_box_score(db, "game_rbi")["batters"][batter]
+    assert (stats["at_bats"], stats["hits"], stats["rbi"]) == (1, 0, 1)
+
+
 def test_toque_con_corredor_en_tercera_anota(monkeypatch, db):
     monkeypatch.setattr("app.engine.tactical_actions.random.random", lambda: 0.0)
     game = fixtures.make_game()

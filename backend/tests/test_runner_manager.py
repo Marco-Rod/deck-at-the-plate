@@ -92,7 +92,7 @@ def test_double_play_with_loaded_bases_runs_third(monkeypatch):
 
 
 def test_ground_out_without_double_play_forces_runner_to_second(monkeypatch):
-    # Solo corredor en 1B (dp_chance 0.75); 0.9 > 0.75 → sin DP
+    # Solo corredor en 1B (dp_chance 0.75); 0.9 → sin DP ni forzado
     monkeypatch.setattr(random, "random", lambda: 0.9)
     runners, runs, event = advance_runners({"1b": "P1", "2b": None, "3b": None}, "OUT_GROUND", "BATTER")
     assert event == "OUT_GROUND"
@@ -190,10 +190,11 @@ def test_fly_out_without_runner_on_third_is_not_a_sacrifice(monkeypatch):
         # 2B sólo avanza si 3B dejó libre la base
         ((None, "P2", "P3"), (0.0, 0.0), (None, None, "P2"), 1),
         ((None, "P2", "P3"), (0.99,), (None, "P2", "P3"), 0),
-        # Sin doble play (primer sorteo), 1B va obligado y empuja a 2B
-        (("P1", "P2", None), (0.99,), (None, "P1", "P2"), 0),
-        (("P1", None, "P3"), (0.99, 0.0), (None, "P1", None), 1),
-        (("P1", None, "P3"), (0.99, 0.99), (None, "P1", "P3"), 0),
+        # Sin doble play ni out forzado (dos primeros sorteos), 1B va obligado
+        # y empuja a 2B
+        (("P1", "P2", None), (0.99, 0.99), (None, "P1", "P2"), 0),
+        (("P1", None, "P3"), (0.99, 0.99, 0.0), (None, "P1", None), 1),
+        (("P1", None, "P3"), (0.99, 0.99, 0.99), (None, "P1", "P3"), 0),
     ],
 )
 def test_ground_out_advances_runners(monkeypatch, bases, draws, expected, runs):
@@ -201,3 +202,18 @@ def test_ground_out_advances_runners(monkeypatch, bases, draws, expected, runs):
     keys = ("1b", "2b", "3b")
     result = advance_runners(dict(zip(keys, bases)), "OUT_GROUND", "BATTER", outs_before=1)
     assert result == (dict(zip(keys, expected)), runs, "OUT_GROUND")
+
+
+@pytest.mark.parametrize(
+    ("bases", "expected", "runs"),
+    [
+        (("P1", None, None), ("BATTER", None, None), 0),
+        (("P1", "P2", None), ("BATTER", None, "P2"), 0),
+        (("P1", None, "P3"), ("BATTER", None, None), 1),
+    ],
+)
+def test_force_out_at_second_leaves_batter_on_first(monkeypatch, bases, expected, runs):
+    _draws(monkeypatch, 0.99, 0.0)  # sin doble play; out forzado
+    keys = ("1b", "2b", "3b")
+    result = advance_runners(dict(zip(keys, bases)), "OUT_GROUND", "BATTER", outs_before=1)
+    assert result == (dict(zip(keys, expected)), runs, "FORCE_OUT")

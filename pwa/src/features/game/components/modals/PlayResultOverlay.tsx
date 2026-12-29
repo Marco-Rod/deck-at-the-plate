@@ -110,6 +110,17 @@ const EVENT_THEMES: Record<string, EventTheme> = {
     scale: 1.05,
     duration: 2500,
   },
+  FORCE_OUT: {
+    labelKey: 'game.event_force_out',
+    emoji: '⬇️',
+    bgGradient: 'bg-gradient-to-b from-[#1A0A0A] to-[#0A0D0F]',
+    borderColor: '#F87171',
+    labelColor: '#FCA5A5',
+    glowColor: 'rgba(248, 113, 113, 0.6)',
+    screenFlash: 'bg-red-400/10',
+    scale: 1.05,
+    duration: 2700,
+  },
   WALK: {
     labelKey: 'game.event_walk',
     emoji: '🚶',

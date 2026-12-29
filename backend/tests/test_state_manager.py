@@ -267,3 +267,29 @@ def test_run_scoring_ground_out_says_so(monkeypatch):
     assert result.final_event == Event.OUT_GROUND
     assert game.score_away == 1
     assert "anota" in result.description
+
+
+def _force_out_draws(monkeypatch):
+    draws = iter([0.99, 0.0])  # sin doble play; out forzado
+    monkeypatch.setattr("app.engine.runner_manager.random.random", lambda: next(draws))
+
+
+def test_force_out_counts_one_out_and_keeps_batter_on_first(monkeypatch):
+    _force_out_draws(monkeypatch)
+    game = make_game(outs=1)
+    state = make_state(runners={"1b": "R1", "2b": None, "3b": None})
+    batter = state["active_batter"]
+    result = process_at_bat_transition(game, "OUT_GROUND", state)
+    assert result.final_event == Event.FORCE_OUT
+    assert game.outs == 2
+    assert state["runners"] == {"1b": batter, "2b": None, "3b": None}
+    assert state["active_batter"] != batter
+
+
+def test_force_out_with_runner_on_third_scores(monkeypatch):
+    _force_out_draws(monkeypatch)
+    game = make_game()
+    state = make_state(runners={"1b": "R1", "2b": None, "3b": "R3"})
+    result = process_at_bat_transition(game, "OUT_GROUND", state)
+    assert (game.outs, game.score_away, state["last_runs_scored"]) == (1, 1, 1)
+    assert "anota" in result.description

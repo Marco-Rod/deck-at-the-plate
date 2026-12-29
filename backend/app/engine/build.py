@@ -53,15 +53,18 @@ convertiría la provenance en una mentira: el runtime ya no sería ese build.
 - ``ENGINE_BUILD`` → ``engine-20261229-avances`` y ``GAMEPLAY_RULES_VERSION`` →
   ``rules-1.3``: con menos de dos outs, el corredor de tercera puede anotar en
   un elevado (``SACRIFICE_FLY``) y los corredores avanzan en los roletazos.
+- ``ENGINE_BUILD`` → ``engine-20261229-forzado`` y ``GAMEPLAY_RULES_VERSION`` →
+  ``rules-1.4``: un roletazo con corredor en primera que no termina en doble
+  play puede ser out forzado en segunda (``FORCE_OUT``), con el bateador a salvo.
 - ``ENGINE_VERSION`` nace como ``engine-1.0``: todavía no existe una versión
   semántica real del motor, pero reservarla ahora evita otra migración.
 """
 
-ENGINE_BUILD = "engine-20261229-avances"
+ENGINE_BUILD = "engine-20261229-forzado"
 
 ENGINE_VERSION = "engine-1.0"
 
-GAMEPLAY_RULES_VERSION = "rules-1.3"
+GAMEPLAY_RULES_VERSION = "rules-1.4"
 
 # Revisión congelada de CALIBRATED-BASELINE-v1 (003A). No representa el runtime
 # actual; es la referencia histórica contra la que se compara.
