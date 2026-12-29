@@ -23,6 +23,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Callable, Literal
 
+from app.core.card_ratings import pitching_overall
 from app.core.enums import SwingType
 from app.engine.attribute_mapper import (
     map_card_to_batter_attrs,
@@ -656,10 +657,10 @@ async def execute_cpu_pitcher_change(
         logger.warning("CPU pitcher change: no hay relevistas disponibles para el CPU")
         return False
     
-    # Selección determinista: mejor OVR y desempate estable por id.
+    # Selección determinista: mejor pitcheo y desempate estable por id.
     new_pitcher = sorted(
         available,
-        key=lambda pitcher: (-pitcher.overall, pitcher.id),
+        key=lambda pitcher: (-pitching_overall(pitcher), pitcher.id),
     )[0]
     logger.debug(
         "CPU pitcher change: seleccionado %s (OVR %s) | Team: %s (%s) | Pos: %s | Rarity: %s",

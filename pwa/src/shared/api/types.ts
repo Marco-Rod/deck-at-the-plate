@@ -104,6 +104,8 @@ export interface PlayerCard {
   velocity: number
   control: number
   movement: number
+  /** Overall solo de pitcheo; null en cartas que no lanzan. */
+  pitching_overall?: number | null
   repertoire: PitchAttribute[] | null
 }
 

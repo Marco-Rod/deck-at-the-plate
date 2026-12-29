@@ -18,6 +18,7 @@ from fastapi import HTTPException, status
 
 from app.models import GameSession
 from app.schemas import CreateGameRequest
+from app.core.card_ratings import pitching_overall
 from app.engine.build import (
     ENGINE_BUILD,
     ENGINE_VERSION,
@@ -55,7 +56,7 @@ def _sorted_cpu_pitchers(cards, *, bullpen: bool = False):
     priority = _BULLPEN_POSITION_PRIORITY if bullpen else _STARTER_POSITION_PRIORITY
     return sorted(
         cards,
-        key=lambda card: (priority.get(card.position, 99), -card.overall, card.id),
+        key=lambda card: (priority.get(card.position, 99), -pitching_overall(card), card.id),
     )
 
 
