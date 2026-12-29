@@ -118,7 +118,8 @@ def test_engine_build_refleja_el_runtime_productivo_actual():
     # Bump 2026-12-29: correcciones de ponche, doble play, corredor de extra
     # innings, toque y robo (ver app/engine/build.py).
     # Bump 2026-12-29: Poder centrado en 70 y ajuste por zurdos/derechos.
-    assert ENGINE_BUILD == "engine-20261229-manos"
+    # Bump 2026-12-29: historial directo de carrera.
+    assert ENGINE_BUILD == "engine-20261229-historial"
     # El ancla congelada y el runtime son valores distintos por construcción.
     assert ENGINE_BUILD != CALIBRATED_BASELINE_V1_ENGINE_BUILD
 
@@ -127,8 +128,9 @@ def test_rules_version_refleja_las_probabilidades_vigentes():
     # El fix de Position.PITCHER fue corrección de clasificación de dominio,
     # no una regla semántica nueva. Sólo bumpea el build.
     # rules-1.1 sí es un cambio de reglas: centra el Poder en 70 y agrega el
-    # ajuste por zurdos y derechos (ver app/engine/build.py).
-    assert GAMEPLAY_RULES_VERSION == "rules-1.1"
+    # ajuste por zurdos y derechos (ver app/engine/build.py). rules-1.2 suma el
+    # historial directo entre pitcher y bateador.
+    assert GAMEPLAY_RULES_VERSION == "rules-1.2"
     # rules-1.0-lab → rules-1.0 es una promoción explícita, hecha en P4 y no
     # un efecto colateral del fix.
     assert GAMEPLAY_RULES_VERSION != "rules-1.0-lab"

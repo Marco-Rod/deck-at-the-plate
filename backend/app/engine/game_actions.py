@@ -47,7 +47,7 @@ from app.engine.fatigue_manager import (
     get_pitch_threshold,
     get_workload,
 )
-from app.engine.platoon import platoon_modifiers
+from app.engine.matchup import build_matchup_modifiers
 from app.engine.state_manager import process_at_bat_transition
 from app.engine.stuff_policy import STUFF_BASELINE
 from app.engine.tactic_resolver import (
@@ -65,7 +65,11 @@ from app.repositories import (
     get_tactic_card_by_id,
     record_game_event,
 )
-from app.repositories.handedness_repository import get_batter_splits, get_pitcher_splits
+from app.repositories.matchup_repository import (
+    get_batter_splits,
+    get_head_to_head,
+    get_pitcher_splits,
+)
 from app.repositories.pitch_telemetry_repository import record_pitch_event
 from app.services.card_presenter import build_batter_payload, build_pitcher_payload
 from app.services.pitch_telemetry import (
@@ -269,17 +273,20 @@ def apply_tactic_modifiers(active_tactics: dict, db) -> dict:
     return mods
 
 
-def _platoon_for_cards(db, batter_card, pitcher_card) -> MatchupModifiers | None:
-    """Ajuste por manos del duelo; ``None`` si no se conocen ambas manos."""
-    bats = getattr(batter_card, "bat_side", None)
-    throws = getattr(pitcher_card, "throw_hand", None)
-    if bats is None or throws is None:
-        return None
-    return platoon_modifiers(
-        bats=bats,
-        throws=throws,
-        batter_splits=get_batter_splits(db, batter_card.player_season_id),
-        pitcher_splits=get_pitcher_splits(db, pitcher_card.player_season_id),
+def _matchup_for_cards(db, batter_card, pitcher_card) -> MatchupModifiers | None:
+    """Ajuste propio del duelo; ``None`` si no hay manos ni historial conocidos."""
+    batter_snapshot = getattr(batter_card, "player_season_id", None)
+    pitcher_snapshot = getattr(pitcher_card, "player_season_id", None)
+    return build_matchup_modifiers(
+        bats=getattr(batter_card, "bat_side", None),
+        throws=getattr(pitcher_card, "throw_hand", None),
+        batter_splits=get_batter_splits(db, batter_snapshot),
+        pitcher_splits=get_pitcher_splits(db, pitcher_snapshot),
+        head_to_head=get_head_to_head(
+            db,
+            getattr(batter_card, "player_id", None),
+            getattr(pitcher_card, "player_id", None),
+        ),
     )
 
 
@@ -501,8 +508,8 @@ async def resolve_swing(
         # --- 4. Modificadores de cartas tácticas ---
         tactics_modifiers = apply_tactic_modifiers(active_tactics, db)
 
-        # --- 4.5 Ventaja por zurdo o derecho ---
-        matchup_modifiers = _platoon_for_cards(db, batter_card, pitcher_card)
+        # --- 4.5 Zurdo o derecho e historial directo ---
+        matchup_modifiers = _matchup_for_cards(db, batter_card, pitcher_card)
 
         # --- 5. Calcular resultado (con trace, misma resolución bit-exacta) ---
         traced_play = calculate_play_outcome_with_trace(

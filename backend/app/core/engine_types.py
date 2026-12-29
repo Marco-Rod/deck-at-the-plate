@@ -65,13 +65,15 @@ class TacticsModifiers(TypedDict, total=False):
 
 
 class MatchupModifiers(TypedDict):
-    """Ajustes propios del cruce bateador-pitcher (ver ``app.engine.platoon``).
+    """Ajustes propios del cruce bateador-pitcher (ver ``app.engine.matchup``).
 
-    Son aditivos y 0.0 es neutro. Los lados se conservan para la telemetría.
+    Son aditivos y 0.0 es neutro. Los lados (``None`` si se desconocen) y los
+    turnos del historial directo se conservan para la telemetría.
     """
 
-    batter_side: str
-    pitcher_hand: str
+    batter_side: Optional[str]
+    pitcher_hand: Optional[str]
+    head_to_head_pa: int
     whiff_points: float
     power_points: float
 

@@ -90,7 +90,8 @@ El motor resuelve cada lanzamiento combinando señales, en este orden:
 1. Atributos base de pitcher y bateador. Un Poder de 70, el centro de la escala,
    no suma ni resta. Después se ajusta por zurdo o derecho con los splits reales
    de ambos: con poca muestra se acercan al promedio de la liga y, si faltan, se
-   usa ese promedio.
+   usa ese promedio. Por último cuenta el historial directo entre ambos, con más
+   peso cuantos más turnos tengan.
 2. Decisiones de ambos jugadores: tipo de lanzamiento, zona, tipo de swing y
    predicción de zona o pitcheo.
 3. Contexto de juego: cuenta, fatiga y situación de bases cuando aplique.
@@ -144,9 +145,9 @@ peso o su fórmula no debe alterar contratos ni partidas existentes.
 
 Hay dos fuentes de historial que nunca deben confundirse:
 
-- **Historial de referencia:** datos externos de hasta una o dos temporadas.
-  Puede usarse como modificador opcional y de peso limitado para un duelo
-  pitcher–bateador.
+- **Historial de referencia:** datos externos de toda la carrera (desde 2008),
+  sólo entre los jugadores que tienen carta. Es un modificador opcional y de peso
+  limitado para un duelo pitcher–bateador: con 150 turnos pesa la mitad.
 - **Historial de competencia:** datos generados dentro de un modo de juego.
   Sólo viven en ese contexto competitivo y no modifican el historial externo
   ni otras partidas.

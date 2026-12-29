@@ -93,7 +93,7 @@ def calculate_play_outcome(
                         }
         swing_selected: Diccionario con el tipo de swing y predicción.
         tactics_modifiers: Modificadores aplicados por cartas tácticas.
-        matchup_modifiers: Ajuste por zurdo/derecho; None → sin ajuste.
+        matchup_modifiers: Ajuste por manos e historial directo; None → sin ajuste.
 
     Retorna: PlayResult(event, description)
 
@@ -216,7 +216,7 @@ def _resolve_play_outcome(
             "guessed_pitch": guessed_pitch,
             "actual_zone": actual_zone,
             "actual_pitch": actual_pitch,
-            "handedness": dict(matchup_modifiers) if matchup_modifiers else None,
+            "matchup": dict(matchup_modifiers) if matchup_modifiers else None,
         }
 
     # Manejo especial de Base por Bolas Intencional

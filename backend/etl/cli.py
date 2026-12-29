@@ -36,6 +36,7 @@ from etl.pipelines.base_catalog_v1 import (
 from etl.pipelines.metadata import MetadataPipeline
 from etl.pipelines.statcast import StatcastRawPipeline
 from app.services.card_editions import ensure_system_base_edition
+from etl.services.career_matchups import import_career_matchups
 from etl.services.card_catalog import (
     promote_card_catalog,
     publish_card_catalog,
@@ -83,6 +84,7 @@ from etl.services.ten_strikeout_moment_card_profiles import (
 from etl.services.walk_off_hr_detector import detect_walk_off_home_runs
 from etl.services.walk_off_hr_pipeline import run_walk_off_hr_pipeline
 from etl.sources.mlb import MLBStatsApiClient
+from etl.sources.career_matchups import CareerMatchupSource
 from etl.sources.statcast import StatcastSourceAdapter
 
 logger = logging.getLogger("etl.cli")
@@ -470,6 +472,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Reabre un RETIRED tras rollback como candidato VALIDATING",
     )
     reopen.add_argument("--catalog-id", dest="catalog_id", required=True)
+
+    career = sub.add_parser(
+        "import-career-matchups",
+        help="Carga el historial de carrera pitcher-bateador de los jugadores con carta",
+    )
+    career.add_argument(
+        "--as-of", dest="as_of_date", type=_parse_date, default=None,
+        help="Último día a considerar (por defecto, hoy)",
+    )
 
     base_catalog = sub.add_parser(
         "build-base-catalog",
@@ -1256,6 +1267,19 @@ def main(argv=None) -> int:
                     result.catalog_status,
                     result.issues,
                 )
+                return 1
+
+        elif args.command == "import-career-matchups":
+            result = import_career_matchups(
+                db, CareerMatchupSource(), as_of_date=args.as_of_date or date.today()
+            )
+            print(
+                f"pitchers={result.pitchers_completed}/{result.pitchers_selected} "
+                f"pairs={result.pairs_saved} plate_appearances={result.plate_appearances} "
+                f"failed={len(result.failures)}"
+            )
+            if result.failures:
+                logger.error("import-career-matchups incompleto: %s", result.failures)
                 return 1
 
         elif args.command == "sync-catalog-repertoires":
