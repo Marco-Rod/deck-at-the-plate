@@ -156,6 +156,15 @@ El resultado esperado es `status=ACTIVE`. Si no alcanza ese estado, el comando
 termina con código distinto de cero y deja el detalle en el reporte; no activa
 un catálogo incompleto.
 
+### 4. Actualizar las cartas con una fecha posterior
+
+Repite el comando con otra fecha `--as-of` de la misma temporada. Cada corte
+crea su propia edición y un catálogo candidato con cartas nuevas; el catálogo
+`ACTIVE` no cambia hasta promover el candidato con `--activate` o con
+`promote-card-catalog`. Al promoverlo, el anterior queda `RETIRED`: sus cartas
+siguen en los inventarios, pero ya no salen en sobres. Repetir la misma fecha
+no crea otro catálogo.
+
 ### Actualizar sólo el repertorio de un candidato ya creado
 
 Si un candidato fue generado antes de la materialización de repertorios V1, no

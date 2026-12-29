@@ -140,11 +140,18 @@ class PackService:
             user.favorite_team_id = resolved_team_id
 
         # ── PASO 2: Obtener cartas del equipo favorito ────────────────────
-        team_cards = find_cards_by_team(db, team_id)
+        # Igual que en ``open_pack``: el pool es UN catálogo ACTIVE. Sin este
+        # filtro entrarían cartas retiradas o de un candidato sin publicar.
+        catalog = get_active_pack_catalog(db)
+        if catalog is None:
+            raise PackPoolError("sin catálogo ACTIVE para el sobre inicial")
+        team_cards = find_cards_by_team(db, team_id, catalog_id=catalog.id)
         if not team_cards:
             raise HTTPException(status_code=500, detail=f"No hay cartas disponibles para {team_id}")
 
-        other_team_cards = find_cards_excluding_team(db, team_id)
+        other_team_cards = find_cards_excluding_team(
+            db, team_id, catalog_id=catalog.id
+        )
 
         # ── PASO 3-8: Seleccionar las 13 cartas (lógica pura) ─────────────
         logger.info("[ASSIGN_STARTER_PACK] %s cartas equipo %s, %s de otros equipos",

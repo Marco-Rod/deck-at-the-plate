@@ -47,7 +47,7 @@ from app.models import (
     SourceTeamRosterMember,
     SourceTeamRosterSnapshot,
 )
-from app.core.enums import PITCHER_POSITIONS
+from app.core.enums import PITCHER_POSITIONS, Position
 from etl.services.rarity_policies import (
     final_performance_tier,
     resolve_card_rarity,
@@ -100,6 +100,9 @@ def profile_publish_order(profile):
     mejor rol estadístico de la temporada: la carta representa el rol primario
     del jugador.
 
+    Excepción: MLB designa a los jugadores de dos vías como ``TWP``. Su carta
+    combina ambos perfiles (ver ``_role_profiles``) y el PITCHER va primero.
+
     Desempates por player_season_id y role: orden completo estable para todo el
     catálogo, sin depender del plan de ejecución de postgres.
     """
@@ -109,6 +112,25 @@ def profile_publish_order(profile):
     role = profile.role or "BATTER"
     matches = (role == "PITCHER") == wants_pitcher
     return (0 if matches else 1, profile.player_season_id, role)
+
+
+def _is_two_way_player(player) -> bool:
+    return player.primary_position == Position.TWO_WAY.value
+
+
+def _role_profiles(profile, player, profiles_by_snapshot) -> list:
+    """Perfiles que forman la carta: ambos roles sólo para un ``TWP``.
+
+    Un pitcher que bateó ocasionalmente, o un jugador de campo que lanzó una
+    entrada, conserva únicamente el perfil de su posición primaria.
+    """
+    if not _is_two_way_player(player) or profile.role is None:
+        return [profile]
+    return [profile] + [
+        other
+        for other in profiles_by_snapshot.get(profile.player_season_id, ())
+        if other.role is not None and other.role != profile.role
+    ]
 
 
 @dataclass
@@ -262,6 +284,9 @@ def publish_card_catalog(
     # two-way gana el rol de su posición primaria (ver profile_publish_order).
     profiles = sorted(profile_query.all(), key=profile_publish_order)
     player_season_ids = [profile.player_season_id for profile in profiles]
+    profiles_by_snapshot: dict[str, list[CardGenerationProfile]] = {}
+    for profile in profiles:
+        profiles_by_snapshot.setdefault(profile.player_season_id, []).append(profile)
     pitcher_stats_by_season = {}
     if player_season_ids:
         pitcher_stats_by_season = {
@@ -296,19 +321,29 @@ def publish_card_catalog(
         if player.id in seen_players:
             continue
         seen_players.add(player.id)
-        rating_profile = _resolve_rating_profile(
-            db, card_edition, profile, player.id
-        )
+        eligible = []
         try:
-            eligibility = _resolve_published_eligibility(
-                card_edition, rating_profile
-            )
+            for candidate in _role_profiles(profile, player, profiles_by_snapshot):
+                rating_profile = _resolve_rating_profile(
+                    db, card_edition, candidate, player.id
+                )
+                eligibility = _resolve_published_eligibility(
+                    card_edition, rating_profile
+                )
+                if eligibility != INELIGIBLE:
+                    eligible.append((candidate, rating_profile))
         except ValueError as exc:
             eligibility_failures.append(f"mlb_id={player.mlb_id}: {exc}")
             continue
-        if eligibility == INELIGIBLE:
+        if not eligible:
             skipped_ineligible += 1
             continue
+        # Un TWP con evidencia en un solo rol se publica sólo con ese rol.
+        profile, rating_profile = eligible[0]
+        batting_source = None
+        if len(eligible) > 1:
+            batter_profile, batter_rating_profile = eligible[1]
+            batting_source = batter_rating_profile or batter_profile
         source = rating_profile if rating_profile is not None else profile
         try:
             rarity = _resolve_published_rarity(
@@ -328,6 +363,7 @@ def publish_card_catalog(
             pitcher_stats=pitcher_stats_by_season.get(profile.player_season_id),
             jersey_number=jersey_numbers.get((player.id, game_team)),
             roster_position=roster_positions.get((player.id, game_team)),
+            batting_source=batting_source,
         )
         if payload is None:
             skipped_unresolved += 1
@@ -796,6 +832,12 @@ def _balance_cpu_roster_positions(cards: list[PlayerCardModel]) -> None:
             logger.warning("roster CPU sin cobertura suficiente para equipo=%s", team_cards[0].team_id)
 
 
+_BATTING_FIELDS = (
+    "contact_rating",
+    "power_rating",
+    "vision_rating",
+    "clutch_rating",
+)
 _RATING_FIELDS = (
     "contact_rating",
     "power_rating",
@@ -928,9 +970,15 @@ def _card_from_profile(
     pitcher_stats: PitcherSeasonStats | None = None,
     jersey_number: str | None = None,
     roster_position: str | None = None,
+    batting_source: CardRatingProfile | CardGenerationProfile | None = None,
 ) -> PlayerCardModel | None:
     source = rating_profile if rating_profile is not None else profile
     values = {field: getattr(source, field) for field in _RATING_FIELDS}
+    if batting_source is not None:
+        # Dos vías: el bateo sale de su propio perfil. Overall, rareza y
+        # procedencia siguen siendo los del perfil principal (PITCHER).
+        for field in _BATTING_FIELDS:
+            values[field] = getattr(batting_source, field)
     overall = values["overall_rating"]
     if not 0 <= overall <= 99:
         return None
@@ -941,6 +989,16 @@ def _card_from_profile(
         and (values["contact_rating"] or 0) > 0
     )
     position = roster_position or player.primary_position or "UT"
+    if batting_source is not None:
+        position = Position.TWO_WAY.value
+    elif _is_two_way_player(player) and profile.role == "PITCHER":
+        position = "P"
+    elif (
+        _is_two_way_player(player)
+        and profile.role == "BATTER"
+        and position in PITCHER_POSITIONS
+    ):
+        position = "DH"
     if is_two_way:
         position = "TWP" if position in ("SP", "RP", "P") else position
     elif position in PITCHER_POSITIONS:

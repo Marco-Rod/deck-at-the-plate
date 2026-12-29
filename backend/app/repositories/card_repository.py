@@ -157,12 +157,21 @@ def add_inventory_item(
     return item
 
 
-def find_cards_excluding_team(db, team_ref: str) -> Sequence["PlayerCardModel"]:
-    """Retorna las cartas de todos los equipos excepto el indicado."""
+def find_cards_excluding_team(
+    db, team_ref: str, *, catalog_id: str | None = None
+) -> Sequence["PlayerCardModel"]:
+    """Retorna las cartas de todos los equipos excepto el indicado.
+
+    ``catalog_id`` fija una generación concreta; sin él conserva la consulta
+    histórica completa.
+    """
+    query = db.query(PlayerCardModel)
     team_id = resolve_team_to_uuid(db, team_ref)
-    if team_id is None:
-        return find_all_cards(db)
-    return db.query(PlayerCardModel).filter(PlayerCardModel.team_id != team_id).all()
+    if team_id is not None:
+        query = query.filter(PlayerCardModel.team_id != team_id)
+    if catalog_id is not None:
+        query = query.filter(PlayerCardModel.catalog_id == catalog_id)
+    return query.all()
 
 
 def find_cards_by_rarity(

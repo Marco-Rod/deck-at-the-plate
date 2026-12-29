@@ -84,7 +84,7 @@ def _configure(monkeypatch, events, *, gate_ok=True, catalog_status="VALIDATING"
         distributions,
     )
     monkeypatch.setattr(
-        "etl.pipelines.base_catalog_v1.ensure_system_base_edition",
+        "etl.pipelines.base_catalog_v1.resolve_base_edition_for_cut",
         lambda *_args, **_kwargs: SimpleNamespace(id="edition"),
     )
     monkeypatch.setattr(
