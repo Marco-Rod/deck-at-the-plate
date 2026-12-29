@@ -13,7 +13,7 @@ import { OnlineRequiredHint } from '@/offline/OnlineRequiredHint'
 import { useOnlineStatus } from '@/offline/useOnlineStatus'
 import type { PlayerCard as PlayerCardData } from '@/shared/api/types'
 import { ApiError } from '@/shared/api/errors'
-import { isPitcherCard } from '@/shared/lib/playerPositions'
+import { isPitcherCard, pitchingOverall } from '@/shared/lib/playerPositions'
 
 const BATTING_SPOTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 
@@ -49,7 +49,7 @@ export function RosterSelectionPage() {
     () =>
       (inventory ?? [])
         .filter((i) => isPitcherCard(i.card))
-        .sort((a, b) => b.card.overall - a.card.overall),
+        .sort((a, b) => pitchingOverall(b.card) - pitchingOverall(a.card)),
     [inventory],
   )
 
@@ -70,7 +70,7 @@ export function RosterSelectionPage() {
     }
 
     // Asignar el mejor pitcher disponible
-    const pitcher = bestCardFor(pitchers, (c) => !usedCardIds.has(c.id))
+    const pitcher = bestCardFor(pitchers, (c) => !usedCardIds.has(c.id), pitchingOverall)
     if (pitcher) setSelectedPitcherId(pitcher.id)
 
     setLineup(assigned)

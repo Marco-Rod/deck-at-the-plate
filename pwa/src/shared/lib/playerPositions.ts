@@ -16,6 +16,11 @@ export function isTwoWayCard(card: Pick<PlayerCard, 'is_two_way'>): boolean {
   return Boolean(card.is_two_way)
 }
 
+/** Overall para comparar lanzadores: el de una carta de dos vías puede venir del bateo. */
+export function pitchingOverall(card: Pick<PlayerCard, 'overall' | 'pitching_overall'>): number {
+  return card.pitching_overall ?? card.overall
+}
+
 /** Etiqueta legible de franquicia; nunca exponer el UUID interno como texto principal. */
 export function cardFranchiseLabel(card: Pick<PlayerCard, 'team_abbreviation' | 'team_name' | 'team_id'>): string {
   return card.team_abbreviation ?? card.team_name ?? '—'

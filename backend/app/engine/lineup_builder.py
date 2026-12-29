@@ -9,12 +9,14 @@ Sin acceso a base de datos: reproduce la heurística del PWA
 desde la entrega del sobre inicial.
 """
 
-from typing import Collection, Dict, Sequence
+from typing import Callable, Collection, Dict, Sequence
 
+from app.core.card_ratings import pitching_overall
 from app.core.enums import PITCHER_POSITIONS
 
 # Orden de los slots del campo. "P" y "DH" se resuelven aparte:
-#   - "P": se cubre con la mejor carta lanzadora (PITCHER_POSITIONS o two-way).
+#   - "P": se cubre con la mejor carta lanzadora (PITCHER_POSITIONS o two-way),
+#     comparada sólo por su pitcheo.
 #   - "DH": se cubre con la mejor carta no lanzadora disponible (cualquier
 #     jugador de cuadro/jardín) o con un two-way aunque ya esté usada.
 FIELD_SLOT_ORDER: Sequence[str] = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]
@@ -32,13 +34,17 @@ def _is_two_way(card: object) -> bool:
     return bool(getattr(card, "is_two_way", False))
 
 
-def _best_card(cards: Collection, predicate) -> object | None:
-    """Devuelve la carta con mayor ``overall`` que cumpla el predicado."""
+def _best_card(
+    cards: Collection,
+    predicate,
+    rating: Callable[[object], int] = lambda card: card.overall,
+) -> object | None:
+    """Devuelve la carta con mayor ``rating`` (por defecto, ``overall``) que cumpla el predicado."""
     best = None
     for card in cards:
         if not predicate(card):
             continue
-        if best is None or card.overall > best.overall:
+        if best is None or rating(card) > rating(best):
             best = card
     return best
 
@@ -70,6 +76,7 @@ def build_optimal_lineup(cards: Collection) -> Dict[str, str]:
     pitcher = _best_card(
         cards,
         lambda c: c.id not in used and _is_pitcher(c),
+        rating=pitching_overall,
     )
     if pitcher is not None:
         slots["P"] = pitcher.id
