@@ -4,17 +4,18 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Mapping
 
-from app.core.card_ratings import PITCHING_OVERALL_WEIGHTS
+from app.core.card_ratings import (
+    BATTING_OVERALL_WEIGHTS,
+    PITCHING_OVERALL_WEIGHTS,
+)
 from etl.services.rating_math import round_rating
 
 
 CARD_OVERALL_POLICY_VERSION = "card-overall-1.0"
 CARD_OVERALL_WEIGHTS = {
     "BATTER": {
-        "contact_rating": Decimal("0.30"),
-        "power_rating": Decimal("0.30"),
-        "vision_rating": Decimal("0.25"),
-        "clutch_rating": Decimal("0.15"),
+        f"{name}_rating": weight
+        for name, weight in BATTING_OVERALL_WEIGHTS.items()
     },
     "PITCHER": {
         f"{name}_rating": weight

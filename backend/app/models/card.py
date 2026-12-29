@@ -28,7 +28,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 import enum
 from app.database import Base
-from app.core.card_ratings import pitching_overall
+from app.core.card_ratings import batting_overall, pitching_overall
 from app.core.enums import PITCHER_POSITIONS
 from app.core.time import utcnow
 from app.models.player import Player
@@ -166,6 +166,11 @@ class PlayerCardModel(Base):
     def pitching_overall(self) -> int | None:
         """Overall como lanzador; ``None`` si la carta no puede lanzar."""
         return pitching_overall(self) if self.is_pitcher else None
+
+    @property
+    def batting_overall(self) -> int | None:
+        """Overall como bateador; ``None`` si la carta no puede batear."""
+        return batting_overall(self) if self.is_batter else None
 
     @property
     def team_abbreviation(self) -> str | None:

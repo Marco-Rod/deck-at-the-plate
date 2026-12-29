@@ -8,7 +8,12 @@ import { bestCardFor } from '@/features/team/lib/cardHelpers'
 import { PlayerCard as PlayerCardComponent } from '@/features/cards/components/PlayerCard'
 import { Button, Spinner } from '@/shared/ui'
 import type { PlayerCard } from '@/shared/api/types'
-import { isPitcherCard, isTwoWayCard, pitchingOverall } from '@/shared/lib/playerPositions'
+import {
+  battingOverall,
+  isPitcherCard,
+  isTwoWayCard,
+  pitchingOverall,
+} from '@/shared/lib/playerPositions'
 
 interface FieldSlot {
   id: string
@@ -86,11 +91,11 @@ export function MyTeamPage() {
         if (activeSlot === 'DH') return !isPitcherCard(card) || isTWP
         return card.position === activeSlot
       })
-      .sort((a, b) =>
-        activeSlot === 'P'
-          ? pitchingOverall(b.card) - pitchingOverall(a.card)
-          : b.card.overall - a.card.overall,
-      )
+      .sort((a, b) => {
+        // Solo las cartas de dos vías cambian de valor según el puesto.
+        const rating = activeSlot === 'P' ? pitchingOverall : battingOverall
+        return rating(b.card) - rating(a.card)
+      })
   }, [inv, activeSlot, assignedCardIds, lineup])
 
   const cardById = useMemo(
@@ -142,6 +147,7 @@ export function MyTeamPage() {
     const dh = bestCardFor(
       inv,
       (c) => isTwoWayCard(c) || (!usedCardIds.has(c.id) && !isPitcherCard(c)),
+      battingOverall,
     )
     if (dh) assigned['DH'] = dh.id
 

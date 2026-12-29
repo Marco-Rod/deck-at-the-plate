@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.core.card_ratings import pitching_overall
+from app.core.card_ratings import batting_overall, pitching_overall
 from app.engine.lineup_builder import FIELD_SLOT_ORDER, build_optimal_lineup
 
 from app.models import PlayerCardModel
@@ -47,7 +47,30 @@ def test_el_puesto_de_pitcher_se_decide_solo_por_el_pitcheo():
     assert slots["DH"] == "twp"
 
 
-def test_la_carta_expone_su_overall_de_pitcheo():
-    card = PlayerCardModel(**TWO_WAY_SLUGGER)
-    assert card.pitching_overall == 70
-    assert PlayerCardModel(position="C", overall=90).pitching_overall is None
+def test_el_dh_se_decide_solo_por_el_bateo():
+    """Un gran pitcher de dos vías con bateo flojo no desplaza a un bateador."""
+    two_way_ace = dict(
+        position="TWP", is_two_way=True, overall=95,
+        velocity=95, control=95, movement=95, stuff=95,
+        contact=60, power=62, vision=58, clutch=70,
+    )
+    assert batting_overall(make_card(**two_way_ace)) == 62
+    cards = [make_card(id=slot, position=slot) for slot in FIELD_SLOT_ORDER]
+    cards.append(make_card(id="hitter", position="1B", overall=74))
+    cards.append(make_card(id="twp", **two_way_ace))
+
+    slots = build_optimal_lineup(cards)
+
+    assert slots["P"] == "twp"
+    assert slots["DH"] == "hitter"
+
+
+def test_la_carta_expone_su_overall_por_rol():
+    card = PlayerCardModel(
+        **TWO_WAY_SLUGGER, contact=95, power=97, vision=94, clutch=70
+    )
+    assert (card.pitching_overall, card.batting_overall) == (70, 92)
+    catcher = PlayerCardModel(position="C", overall=90)
+    assert (catcher.pitching_overall, catcher.batting_overall) == (None, 90)
+    starter = PlayerCardModel(position="SP", overall=80)
+    assert (starter.pitching_overall, starter.batting_overall) == (80, None)

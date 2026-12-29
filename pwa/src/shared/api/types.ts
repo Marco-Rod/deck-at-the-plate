@@ -106,6 +106,8 @@ export interface PlayerCard {
   movement: number
   /** Overall solo de pitcheo; null en cartas que no lanzan. */
   pitching_overall?: number | null
+  /** Overall solo de bateo; null en cartas que no batean. */
+  batting_overall?: number | null
   repertoire: PitchAttribute[] | null
 }
 

@@ -21,6 +21,11 @@ export function pitchingOverall(card: Pick<PlayerCard, 'overall' | 'pitching_ove
   return card.pitching_overall ?? card.overall
 }
 
+/** Overall para comparar bateadores: el de una carta de dos vías puede venir del pitcheo. */
+export function battingOverall(card: Pick<PlayerCard, 'overall' | 'batting_overall'>): number {
+  return card.batting_overall ?? card.overall
+}
+
 /** Etiqueta legible de franquicia; nunca exponer el UUID interno como texto principal. */
 export function cardFranchiseLabel(card: Pick<PlayerCard, 'team_abbreviation' | 'team_name' | 'team_id'>): string {
   return card.team_abbreviation ?? card.team_name ?? '—'
