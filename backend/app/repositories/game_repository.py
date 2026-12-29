@@ -5,23 +5,48 @@ Centraliza las consultas de lectura/escritura de partidas.
 """
 from sqlalchemy import and_, case, func, or_
 
+from app.core.time import utcnow
 from app.models import GameSession  # noqa: F401  (re-export para tipo)
 
 
 def get_game_by_id(db, game_id) -> "GameSession | None":
     """
-    Retorna la sesión de juego con el id dado, o None si no existe.
+    Retorna la sesión de juego con el id dado, o None si no existe o si el
+    usuario la descartó: una partida descartada no se consulta ni se juega.
     """
-    return db.query(GameSession).filter(GameSession.id == game_id).first()
+    return (
+        db.query(GameSession)
+        .filter(GameSession.id == game_id, GameSession.discarded_at.is_(None))
+        .first()
+    )
+
+
+def discard_unfinished_game(db, game_id) -> bool:
+    """
+    Marca la partida como descartada. Retorna False si ya terminó o ya estaba
+    descartada. La condición va en el UPDATE para no descartar una partida que
+    termina al mismo tiempo. No hace commit.
+    """
+    updated = (
+        db.query(GameSession)
+        .filter(
+            GameSession.id == game_id,
+            GameSession.discarded_at.is_(None),
+            GameSession.state_data["is_game_over"].as_boolean().is_(False),
+        )
+        .update({"discarded_at": utcnow()}, synchronize_session=False)
+    )
+    return updated == 1
 
 
 def _user_games_filter(user_id, *, finished: bool):
-    """Partidas del usuario, como local o visitante, terminadas o pendientes."""
+    """Partidas del usuario, como local o visitante, terminadas o pendientes, sin las descartadas."""
     return and_(
         or_(
             GameSession.home_user_id == user_id,
             GameSession.away_user_id == user_id,
         ),
+        GameSession.discarded_at.is_(None),
         GameSession.state_data["is_game_over"].as_boolean().is_(finished),
     )
 

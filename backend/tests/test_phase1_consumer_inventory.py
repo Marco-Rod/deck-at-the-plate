@@ -66,6 +66,7 @@ EXPECTED_ROUTES = {
     ("/api/v1/games/pending", "GET"),
     ("/api/v1/games/history", "GET"),
     ("/api/v1/games/{game_id}", "GET"),
+    ("/api/v1/games/{game_id}", "DELETE"),
     ("/api/v1/games/{game_id}/box-score", "GET"),
     ("/api/v1/games/{game_id}/player/{player_id}/stats", "GET"),
     # gameplay → motor 1v1 (mismo prefijo /api/v1/games)

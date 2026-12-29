@@ -6,6 +6,7 @@ Endpoints para crear y consultar sesiones de juego:
   - GET  /pending       → Retorna la partida sin terminar más reciente del usuario, o null.
   - GET  /history       → Retorna el récord y las partidas terminadas del usuario.
   - GET  /{game_id}     → Retorna el estado sanitizado (Fog of War aplicado según el rol del usuario).
+  - DELETE /{game_id}   → Descarta una partida sin terminar.
 """
 import logging
 from typing import Optional
@@ -26,6 +27,7 @@ from app.auth import get_current_user
 from app.engine.fog_of_war import sanitize_state_for_player
 from app.repositories import (
     count_wins_and_losses,
+    discard_unfinished_game,
     find_finished_games,
     find_pending_game,
     get_game_by_id,
@@ -168,6 +170,38 @@ def get_game_session(
         )
 
     return _build_session_response(game, current_user_id)
+
+
+@router.delete("/{game_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Descartar una partida sin terminar")
+def discard_game_session(
+    game_id: str,
+    db: Session = Depends(get_db),
+    current_user_id: str = Depends(get_current_user),
+):
+    """
+    Descarta una partida sin terminar: ya no se puede retomar ni jugar, y no
+    cuenta en el récord ni en el historial. Una partida terminada no se puede
+    descartar (409).
+    """
+    game = get_game_by_id(db, game_id)
+    if not game:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No se encontró la sesión de juego '{game_id}'."
+        )
+
+    if current_user_id not in (game.home_user_id, game.away_user_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes acceso a esta partida."
+        )
+
+    if not discard_unfinished_game(db, game_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La partida ya terminó y no se puede descartar."
+        )
+    db.commit()
 
 
 @router.get("/{game_id}/box-score", summary="Obtener box score de la partida")
