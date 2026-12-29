@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import BatterSeasonStats, LeagueMetricDistribution, Player, PlayerSeason
 from etl.config.league_distributions import BATTER_METRICS, default_distribution_version
 from etl.config.ratings_2 import (
+    CLUTCH_FULL_WEIGHT_SAMPLE,
     CLUTCH_NEUTRAL_RATING,
     CLUTCH_NEUTRAL_SOURCE,
     CLUTCH_SOURCE,
@@ -44,6 +45,12 @@ def clutch_woba_diff(row: BatterSeasonStats) -> float | None:
     if row.pressure_woba is None or row.regular_woba is None:
         return None
     return float(row.pressure_woba) - float(row.regular_woba)
+
+
+def clutch_weight(sample_size: int) -> float:
+    """Cuánto pesa lo observado frente al promedio de la liga (0..1)."""
+    shrinkage = sample_size / (sample_size + CLUTCH_STABILIZATION)
+    return shrinkage * min(1.0, sample_size / CLUTCH_FULL_WEIGHT_SAMPLE)
 
 
 def neutral_batter_clutch(sample_size: int = 0) -> BatterClutchRating:
@@ -101,7 +108,7 @@ def calculate_batter_clutch(
         return neutral_batter_clutch(sample_size)
 
     baseline = float(distribution.league_baseline)
-    weight = sample_size / (sample_size + CLUTCH_STABILIZATION)
+    weight = clutch_weight(sample_size)
     adjusted = weight * observed + (1 - weight) * baseline
     percentile = distribution_percentile_rank(
         adjusted, distribution, direction=config.direction
