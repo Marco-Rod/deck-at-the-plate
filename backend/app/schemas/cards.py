@@ -55,6 +55,8 @@ class PlayerCardSchema(BaseModel):
     movement: int = 50
     # Overall sólo de pitcheo, para elegir pitcher. ``None`` en bateadores.
     pitching_overall: Optional[int] = None
+    # Overall sólo de bateo, para elegir DH. ``None`` en pitchers puros.
+    batting_overall: Optional[int] = None
     
     # Repertorio de lanzamientos (opcional para bateadores puros)
     repertoire: Optional[List[PitchAttributeSchema]] = []

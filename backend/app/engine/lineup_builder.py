@@ -11,14 +11,15 @@ desde la entrega del sobre inicial.
 
 from typing import Callable, Collection, Dict, Sequence
 
-from app.core.card_ratings import pitching_overall
+from app.core.card_ratings import batting_overall, pitching_overall
 from app.core.enums import PITCHER_POSITIONS
 
 # Orden de los slots del campo. "P" y "DH" se resuelven aparte:
 #   - "P": se cubre con la mejor carta lanzadora (PITCHER_POSITIONS o two-way),
 #     comparada sólo por su pitcheo.
 #   - "DH": se cubre con la mejor carta no lanzadora disponible (cualquier
-#     jugador de cuadro/jardín) o con un two-way aunque ya esté usada.
+#     jugador de cuadro/jardín) o con un two-way aunque ya esté usada,
+#     comparada sólo por su bateo.
 FIELD_SLOT_ORDER: Sequence[str] = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]
 BATTING_SLOT_ORDER: Sequence[str] = [*FIELD_SLOT_ORDER, "DH"]
 
@@ -88,6 +89,7 @@ def build_optimal_lineup(cards: Collection) -> Dict[str, str]:
         cards,
         lambda c: (not _is_pitcher(c) or _is_two_way(c))
         and (c.id not in used or _is_two_way(c)),
+        rating=batting_overall,
     )
     if dh is not None:
         slots["DH"] = dh.id
