@@ -34,6 +34,10 @@ import {
 } from '@/features/game/components/stadium/GameActionControls'
 import { StrikeZone } from '@/features/game/components/stadium/StrikeZone'
 import {
+  SwingSelector,
+  type SelectableSwing,
+} from '@/features/game/components/stadium/SwingSelector'
+import {
   extractLineupIds,
   extractNextBatterId,
   extractTacticalHand,
@@ -56,6 +60,12 @@ interface BullpenPitcher extends PlayerGameData {
   already_used?: boolean
 }
 
+const SWING_ACTION_KEYS: Record<SelectableSwing, string> = {
+  NORMAL: 'game.tactic_bat',
+  POWER: 'game.action_power',
+  TAKE: 'game.action_take',
+}
+
 // ============================================================================
 // Main Page
 // ============================================================================
@@ -74,6 +84,7 @@ export function StadiumPage() {
   const [resolvedNextBatter, setResolvedNextBatter] = useState<PlayerGameData | null>(null)
   const [cardsById, setCardsById] = useState<Record<string, PlayerCard>>({})
   const [selectedZone, setSelectedZone] = useState<number>(5)
+  const [selectedSwing, setSelectedSwing] = useState<SelectableSwing>('NORMAL')
   const [pitchSelectorOpen, setPitchSelectorOpen] = useState(false)
   const [selectedTacticalId, setSelectedTacticalId] = useState<string | null>(null)
   const [selectedPitch, setSelectedPitch] = useState<string>('')
@@ -373,7 +384,7 @@ export function StadiumPage() {
       const pitchType = selectedPitch || (pitcher.repertoire?.[0]?.pitch_type ?? '4FB')
       void sendPitch(selectedZone, pitchType)
     } else {
-      void sendSwing('NORMAL', selectedZone, null)
+      void sendSwing(selectedSwing, selectedZone, null)
     }
   }
 
@@ -667,11 +678,11 @@ export function StadiumPage() {
 
               {role === 'BATTER' && (
                 <div className="mt-1 hidden w-full desktop:block">
-                  <div className={styles.contextReadout}>
-                    <div>
-                      {t('game.la_picho')}
-                    </div>
-                  </div>
+                  <SwingSelector
+                    selected={selectedSwing}
+                    disabled={Boolean(modalResult)}
+                    onSelect={setSelectedSwing}
+                  />
                 </div>
               )}
 
@@ -767,10 +778,12 @@ export function StadiumPage() {
                       onSelect={setSelectedTacticalId}
                     />
                   </div>
-                  <div className={`${styles.contextReadout} ${styles.contextReadoutMobile} desktop:hidden`}>
-                    <div>
-                      {t('game.la_picho')}
-                    </div>
+                  <div className="desktop:hidden">
+                    <SwingSelector
+                      selected={selectedSwing}
+                      disabled={Boolean(modalResult)}
+                      onSelect={setSelectedSwing}
+                    />
                   </div>
                 </motion.div>
               </div>
@@ -782,7 +795,7 @@ export function StadiumPage() {
                   transition={{ duration: 0.55, ease: 'easeOut', delay: 0.42 }}
                 >
                   <LanzarButton
-                    label={t('game.tactic_bat')}
+                    label={t(SWING_ACTION_KEYS[selectedSwing])}
                     onClick={() => !modalResult && handlePlay()}
                   />
                 </motion.div>
