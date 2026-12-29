@@ -23,7 +23,7 @@ from etl.config.ratings_2 import CLUTCH_NEUTRAL_SOURCE, CLUTCH_SOURCE
 from etl.loaders.raw import upsert_raw_pitch_events
 from etl.normalizers.raw_mapper import normalize_row
 from etl.pipelines.analytics import AnalyticsPipeline
-from etl.services.batter_clutch import calculate_batter_clutch
+from etl.services.batter_clutch import calculate_batter_clutch, clutch_weight
 from etl.services.league_distributions import build_league_distributions
 from etl.sources.statcast import StatcastCSVParser
 
@@ -147,6 +147,13 @@ def test_pocos_turnos_acercan_el_valor_al_centro(db):
     assert small.observed == pytest.approx(large.observed)
     assert 70 <= small.rating < large.rating
     assert small.rating <= 73
+
+
+def test_muestra_media_pesa_menos_y_la_completa_no_cambia():
+    assert clutch_weight(0) == 0
+    assert clutch_weight(60) == pytest.approx(60 / 210 * 60 / 150)
+    assert clutch_weight(150) == pytest.approx(0.5)
+    assert clutch_weight(250) == pytest.approx(250 / 400)
 
 
 def test_sin_datos_situacionales_queda_neutral_y_no_ausente(db):

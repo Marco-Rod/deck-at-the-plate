@@ -111,8 +111,8 @@ para ese jugador. Las cartas base no cambian durante una partida.
 - **Clutch:** cuánto mejora o empeora el jugador bajo presión frente a su propio
   rendimiento normal (wOBA). Presión es de la séptima entrada en adelante con
   diferencia de dos carreras o menos, o con corredores en segunda o tercera. Con
-  pocos turnos se acerca a 70, el centro de la escala. Cuenta en el overall,
-  pero no modifica todavía la resolución del motor.
+  menos de 150 turnos bajo presión se acerca a 70, el centro de la
+  escala. Cuenta en el overall, pero no modifica todavía la resolución del motor.
 
 ### Atributos de pitcher
 

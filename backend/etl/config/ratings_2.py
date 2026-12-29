@@ -82,6 +82,9 @@ BATTER_VISION_STABILIZATIONS = {
 # en las demás métricas. 70 es el centro de la escala (P50) y también el valor de
 # quien no tiene datos situacionales, para no castigarlo ni premiarlo.
 CLUTCH_STABILIZATION = 150  # turnos bajo presión
+# Por debajo de estos turnos, el peso baja además en proporción: una racha en
+# 60 turnos no debe dar uno de los mejores clutch de la liga.
+CLUTCH_FULL_WEIGHT_SAMPLE = 150
 CLUTCH_NEUTRAL_RATING = 70
 CLUTCH_SOURCE = "SITUATIONAL_WOBA_DIFF"
 CLUTCH_NEUTRAL_SOURCE = "NEUTRAL_NO_SITUATIONAL_DATA"
