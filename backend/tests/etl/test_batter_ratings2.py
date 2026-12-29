@@ -27,12 +27,7 @@ def _assemble(ratings):
     calculators = {
         name: _calculator(name, rating, calls, results[name])
         for name, rating in ratings.items()
-        if name != "clutch"
     }
-
-    def clutch_calculator():
-        calls.append(("clutch", {}))
-        return results["clutch"]
 
     assembled = calculate_batter_ratings2(
         object(),
@@ -44,7 +39,7 @@ def _assemble(ratings):
         contact_calculator=calculators["contact"],
         power_calculator=calculators["power"],
         vision_calculator=calculators["vision"],
-        clutch_calculator=clutch_calculator,
+        clutch_calculator=calculators["clutch"],
     )
     return assembled, results, calls
 
@@ -65,7 +60,7 @@ def test_ensambla_ohtani_con_pesos_exactos_y_conserva_trazabilidad():
     assert result.vision is components["vision"]
     assert result.clutch is components["clutch"]
     assert [name for name, _kwargs in calls] == ["contact", "power", "vision", "clutch"]
-    for name, kwargs in calls[:3]:
+    for _name, kwargs in calls:
         assert kwargs == {
             "mlb_id": 660271,
             "season": 2026,

@@ -110,6 +110,11 @@ class BatterSeasonStats(Base):
     chase_rate = Column(Numeric(7, 6), nullable=True)
     zone_swing_rate = Column(Numeric(7, 6), nullable=True)
     zone_contact_rate = Column(Numeric(7, 6), nullable=True)
+    # Turnos con situación conocida: bajo presión y en el resto (Clutch).
+    pressure_pa = Column(Integer, nullable=False, default=0, server_default="0")
+    pressure_woba = Column(Numeric(6, 5), nullable=True)
+    regular_pa = Column(Integer, nullable=False, default=0, server_default="0")
+    regular_woba = Column(Numeric(6, 5), nullable=True)
     calculated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 

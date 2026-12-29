@@ -41,6 +41,10 @@ def batter_season_row(player_season_id: str, counter: BatterCounter) -> dict:
         "chase_rate": counter.chase_rate,
         "zone_swing_rate": counter.zone_swing_rate,
         "zone_contact_rate": counter.zone_contact_rate,
+        "pressure_pa": counter.pressure_pa,
+        "pressure_woba": counter.pressure_woba,
+        "regular_pa": counter.regular_pa,
+        "regular_woba": counter.regular_woba,
     }
 
 

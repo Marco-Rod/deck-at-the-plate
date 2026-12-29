@@ -45,7 +45,7 @@ funcione, independientemente de cómo evolucionen las fuentes de datos.
 
 **Incluye:**
 
-- Atributos de bateador: contacto, poder y visión; clutch neutral y sin efecto.
+- Atributos de bateador: contacto, poder y visión; clutch calculado, sin efecto en las jugadas.
 - Atributos de pitcher: velocidad, control, movimiento y stuff.
 - Posición, repertorio, equipo, identidad, overall derivado y versión de
   política.

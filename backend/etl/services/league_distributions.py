@@ -24,6 +24,7 @@ from etl.config.league_distributions import (
     PITCHER_METRICS,
     default_distribution_version,
 )
+from etl.services.batter_clutch import clutch_woba_diff
 from etl.services.percentiles import percentile
 
 
@@ -90,6 +91,8 @@ def _batter_metric_value(row: BatterSeasonStats, metric: str):
         return row.walks / row.pa if row.pa else None
     if metric == "strikeout_rate":
         return row.strikeouts / row.pa if row.pa else None
+    if metric == "clutch_woba_diff":
+        return clutch_woba_diff(row)
     return getattr(row, metric)
 
 

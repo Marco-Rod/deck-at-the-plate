@@ -1038,20 +1038,18 @@ def _card_from_profile(
     # y la columna de la carta es NOT NULL: por eso el fallback es el baseline
     # exacto (delta 0, supresión 0) y no un 0, que sesgaría la flota de bateo.
     stuff = values["stuff_rating"]
-    # GAMEPLAY-RATING-002 (opción A, 2026-10-01) — Clutch es un placeholder
-    # explícito, no un atributo con efecto: el motor no lo lee (el `calculator`
-    # sólo consume contacto/poder/visión) y `ratings-2.0` no tiene datos
-    # situacionales para derivarlo (`clutch_evidence` = 0/869 filas).
+    # GAMEPLAY-RATING-002 — En bateadores, Clutch llega calculado por
+    # `calculate_batter_clutch()`. El motor no lo lee (el `calculator` sólo
+    # consume contacto/poder/visión), pero sí pesa en el overall.
     #
-    # Aun así, `or 0` era incorrecto: `clutch_rating` es NULL por diseño para
+    # `or 0` era incorrecto: `clutch_rating` es NULL por diseño para
     # role PITCHER (CHECK de role-shape), así que los 404 pitchers quedaban en
     # el piso del rango en vez del neutral. 0 no es "sin dato": es el peor
     # Clutch posible, y si alguna vez se cablea (dirección B, leverage
     # situacional) arrancaría con el peor valor del dominio.
     #
-    # Se materializa CLUTCH_NEUTRAL_RATING (70), que es lo que ya producen los
-    # batters vía `calculate_batter_clutch()`: la columna queda consistente
-    # entre roles sin afirmar una señal que no existe.
+    # Se materializa CLUTCH_NEUTRAL_RATING (70), el mismo valor que recibe un
+    # bateador sin datos situacionales.
     clutch = values["clutch_rating"]
     return PlayerCardModel(
         id=_new_id(),

@@ -77,9 +77,14 @@ BATTER_VISION_STABILIZATIONS = {
     "strikeout_rate": STRIKEOUT_RATE_STABILIZATION,
 }
 
-# Temporal hasta disponer de datos situacionales reproducibles para Clutch.
+# Clutch: wOBA bajo presión menos wOBA en el resto de los turnos, contra la
+# liga. La muestra por jugador es chica y ruidosa, por eso el freno es mayor que
+# en las demás métricas. 70 es el centro de la escala (P50) y también el valor de
+# quien no tiene datos situacionales, para no castigarlo ni premiarlo.
+CLUTCH_STABILIZATION = 150  # turnos bajo presión
 CLUTCH_NEUTRAL_RATING = 70
-CLUTCH_SOURCE = "NEUTRAL_BASELINE_PENDING_SITUATIONAL_DATA"
+CLUTCH_SOURCE = "SITUATIONAL_WOBA_DIFF"
+CLUTCH_NEUTRAL_SOURCE = "NEUTRAL_NO_SITUATIONAL_DATA"
 
 BATTER_OVERALL_WEIGHTS = {
     "contact": 0.30,

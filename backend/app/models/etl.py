@@ -137,5 +137,12 @@ class RawPitchEvent(Base):
     woba_value = Column(Numeric(6, 5), nullable=True)
     home_team = Column(String(3), nullable=True, index=True)
     away_team = Column(String(3), nullable=True, index=True)
+    # Marcador previo al lanzamiento. NULL = evento cargado antes de la 0047 o
+    # sin dato; en ese caso on_2b/on_3b NULL tampoco significa "base vacía".
+    bat_score = Column(SmallInteger, nullable=True)
+    fld_score = Column(SmallInteger, nullable=True)
+    on_1b = Column(Integer, nullable=True)  # mlb_id del corredor
+    on_2b = Column(Integer, nullable=True)
+    on_3b = Column(Integer, nullable=True)
     raw_payload_hash = Column(String(64), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)

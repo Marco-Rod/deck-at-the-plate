@@ -78,6 +78,12 @@ class PitchSourceRecord:
     woba_value: Optional[Decimal] = None
     home_team: Optional[str] = None
     away_team: Optional[str] = None
+    # Situación al momento del lanzamiento. En las bases viene el ID del corredor.
+    bat_score: Optional[int] = None
+    fld_score: Optional[int] = None
+    on_1b: Optional[int] = None
+    on_2b: Optional[int] = None
+    on_3b: Optional[int] = None
 
     @property
     def natural_key(self) -> tuple:
