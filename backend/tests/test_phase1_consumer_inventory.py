@@ -55,6 +55,7 @@ EXPECTED_ROUTES = {
     # cards → catálogo y rosters
     ("/api/v1/cards/teams", "GET"),
     ("/api/v1/cards/teams/{team_id}", "GET"),
+    ("/api/v1/cards/tactics", "GET"),
     ("/api/v1/cards/{card_id}", "GET"),
     # teams → equipos CPU
     ("/api/v1/teams/cpu", "GET"),

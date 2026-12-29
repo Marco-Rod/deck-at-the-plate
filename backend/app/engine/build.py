@@ -60,11 +60,14 @@ convertiría la provenance en una mentira: el runtime ya no sería ese build.
   → ``rules-1.5``: hits, abanicados, fouls, doble play y bases extra calibrados
   contra MLB 2026. El strike cantado y el swing de la CPU dependen de la cuenta,
   y el pitcher ataca más a un equipo que deja pasar de más.
+- ``ENGINE_BUILD`` → ``engine-20261229-tacticas``: las cartas tácticas existen en
+  toda base, se guardan al activarlas y sólo valen para su rol. Las reglas NO
+  cambian: es la corrección de un efecto que nunca llegaba a la jugada.
 - ``ENGINE_VERSION`` nace como ``engine-1.0``: todavía no existe una versión
   semántica real del motor, pero reservarla ahora evita otra migración.
 """
 
-ENGINE_BUILD = "engine-20261229-frecuencias"
+ENGINE_BUILD = "engine-20261229-tacticas"
 
 ENGINE_VERSION = "engine-1.0"
 

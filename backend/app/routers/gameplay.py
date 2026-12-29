@@ -21,6 +21,7 @@ a ambos clientes conectados vía WebSocket.
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+import copy
 import logging
 
 from app.auth import get_current_user
@@ -158,7 +159,9 @@ def play_tactic(
     if not tactic:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Carta táctica no encontrada.")
 
-    state = dict(game.state_data or {})
+    # Copia profunda: activate_tactic modifica listas anidadas y, si se
+    # compartieran con el valor original, SQLAlchemy no vería ningún cambio.
+    state = copy.deepcopy(game.state_data or {})
 
     # Regla de dominio (turno, mano, extra innings) en el engine puro.
     ok, error_code = activate_tactic(
@@ -166,12 +169,16 @@ def play_tactic(
         player_role=payload.player_role,
         tactic_id=payload.tactic_id,
         tactic_category=tactic.category,
+        tactic_role=tactic.target_role,
         current_inning=game.current_inning,
         is_top_inning=game.is_top_inning,
     )
     if not ok:
         if error_code == "extra_innings":
             detail = f"La carta '{tactic.name}' solo se puede activar en extra innings (Entrada {EXTRA_INNINGS_MIN_INNING}+)."
+        elif error_code == "wrong_role":
+            turn = "lanzas" if tactic.target_role.upper() == "PITCHER" else "bateas"
+            detail = f"La carta '{tactic.name}' solo se puede activar cuando {turn}."
         elif error_code == "invalid_role":
             detail = "player_role debe ser 'PITCHER' o 'BATTER'."
         else:

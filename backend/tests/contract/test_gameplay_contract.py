@@ -817,7 +817,7 @@ def test_acknowledge_desbloquea_y_broadcast(client, game_factory, mutate_game, b
 # ---------------------------------------------------------------- tactics ---
 
 
-def _seed_tactic_card(seed_session, tactic_id, category="BUFF"):
+def _seed_tactic_card(seed_session, tactic_id, category="BUFF", target_role="PITCHER"):
     from app.models import TacticCard
 
     if not seed_session.query(TacticCard).filter(TacticCard.id == tactic_id).first():
@@ -826,7 +826,7 @@ def _seed_tactic_card(seed_session, tactic_id, category="BUFF"):
                 id=tactic_id,
                 name=f"Tactic {tactic_id}",
                 category=category,
-                target_role="PITCHER",
+                target_role=target_role,
                 effects={},
                 description="tactic de contrato",
             )
@@ -851,6 +851,28 @@ def test_play_tactic_feliz_en_mano(client, game_factory, mutate_game, seed_sessi
     assert "t1" in resp.json()["message"]
 
 
+def test_play_tactic_queda_guardada_y_sale_de_la_mano(
+    client, game_factory, mutate_game, seed_session
+):
+    ctx = game_factory()
+    _seed_tactic_card(seed_session, "t1")
+    mutate_game(
+        ctx["game_id"],
+        state={"tactics": {"home": {"deck": [], "hand": ["t1", "t2"], "discard": []}}},
+    )
+    resp = client.post(
+        f"/api/v1/games/{ctx['game_id']}/play-tactic",
+        json={"player_role": "PITCHER", "tactic_id": "t1"},
+        headers=ctx["headers"],
+    )
+    assert resp.status_code == 200
+    seed_session.expire_all()
+    game = client.get(f"/api/v1/games/{ctx['game_id']}", headers=ctx["headers"]).json()
+    state = game["state_data"]
+    assert state["active_tactics"]["pitcher"] == "t1"
+    assert state["tactics"]["home"] == {"deck": [], "hand": ["t2"], "discard": ["t1"]}
+
+
 def test_play_tactic_fuera_de_mano_400(client, game_factory, mutate_game, seed_session):
     ctx = game_factory()
     _seed_tactic_card(seed_session, "t9")
@@ -864,6 +886,35 @@ def test_play_tactic_fuera_de_mano_400(client, game_factory, mutate_game, seed_s
         headers=ctx["headers"],
     )
     assert resp.status_code == 400
+
+
+def test_play_tactic_de_otro_rol_400_y_sigue_en_mano(
+    client, game_factory, mutate_game, seed_session
+):
+    ctx = game_factory()
+    _seed_tactic_card(seed_session, "tb", target_role="BATTER")
+    mutate_game(
+        ctx["game_id"],
+        state={"tactics": {"home": {"deck": [], "hand": ["tb"], "discard": []}}},
+    )
+    resp = client.post(
+        f"/api/v1/games/{ctx['game_id']}/play-tactic",
+        json={"player_role": "PITCHER", "tactic_id": "tb"},
+        headers=ctx["headers"],
+    )
+    assert resp.status_code == 400
+    assert "cuando bateas" in resp.json()["detail"]
+    game = client.get(f"/api/v1/games/{ctx['game_id']}", headers=ctx["headers"]).json()
+    assert game["state_data"]["tactics"]["home"]["hand"] == ["tb"]
+
+
+def test_catalogo_de_tacticas_expone_nombre_y_rol(client, seed_session):
+    _seed_tactic_card(seed_session, "tb", target_role="BATTER")
+    resp = client.get("/api/v1/cards/tactics")
+    assert resp.status_code == 200
+    card = next(c for c in resp.json() if c["id"] == "tb")
+    assert card["name"] == "Tactic tb"
+    assert card["target_role"] == "BATTER"
 
 
 def test_play_tactic_desconocida_404(client, game_factory, mutate_game):

@@ -1,43 +1,62 @@
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
+import type { PlayerRole, TacticCardInfo } from '@/shared/api/types'
 import styles from '../../pages/StadiumPage.module.css'
 
 interface TacticalCardsAreaProps {
   hand: string[]
+  cards: Record<string, TacticCardInfo>
+  role: PlayerRole
+  /** Carta ya activada en este turno al bate: sólo se permite una. */
+  activeTacticId: string | null
   selectedTacticalId: string | null
   disabled: boolean
-  onSelect: (id: string) => void
+  onSelect: (id: string | null) => void
 }
 
 export function TacticalCardsArea({
   hand,
+  cards,
+  role,
+  activeTacticId,
   selectedTacticalId,
   disabled,
   onSelect,
 }: TacticalCardsAreaProps) {
+  const { t } = useTranslation()
   const slots: Array<string | null> = hand.length > 0 ? hand : new Array(3).fill(null)
+  // El mazo repite cartas: sólo se resalta la primera copia.
+  const selectedIndex = selectedTacticalId == null ? -1 : slots.indexOf(selectedTacticalId)
   return (
     <div className={styles.tacticalHand}>
       {slots.map((id, index) => {
-        const isSelected = id != null && selectedTacticalId === id
+        const card = id != null ? cards[id] : undefined
+        const isSelected = index === selectedIndex
+        const isDisabled =
+          disabled ||
+          id == null ||
+          activeTacticId != null ||
+          (card != null && card.target_role !== role)
         return (
           <motion.button
             key={id != null ? `${id}-${index}` : `empty-${index}`}
             type="button"
-            disabled={disabled || id == null}
+            disabled={isDisabled}
             aria-pressed={id != null ? isSelected : undefined}
-            onClick={() => id != null && onSelect(id)}
-            whileHover={id == null ? undefined : { scale: 1.04, y: -2 }}
-            whileTap={id == null ? undefined : { scale: 0.96 }}
+            title={card?.description ?? undefined}
+            onClick={() => onSelect(selectedTacticalId === id ? null : id)}
+            whileHover={isDisabled ? undefined : { scale: 1.04, y: -2 }}
+            whileTap={isDisabled ? undefined : { scale: 0.96 }}
             className={`${styles.tacticalCard} ${id == null ? styles.tacticalCardEmpty : ''} ${isSelected ? styles.tacticalCardSelected : ''}`}
           >
             {id != null && (
               <>
                 <span className={styles.tacticalIcon}>🃏</span>
                 <span className={styles.tacticalLabel}>
-                  {id}
+                  {card?.name ?? id}
                 </span>
                 <span className={styles.tacticalKind}>
-                  táctica
+                  {card?.description ?? t('game.tactic_card')}
                 </span>
               </>
             )}
