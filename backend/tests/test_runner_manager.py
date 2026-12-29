@@ -7,6 +7,8 @@ y anotación) implementado con cadenas if/elif por evento.
 
 import random
 
+import pytest
+
 from app.engine.runner_manager import advance_runners
 
 
@@ -89,16 +91,17 @@ def test_double_play_with_loaded_bases_runs_third(monkeypatch):
     assert runs == 1  # P3 anota por fuerza
 
 
-def test_ground_out_without_double_play_keeps_runners(monkeypatch):
+def test_ground_out_without_double_play_forces_runner_to_second(monkeypatch):
     # Solo corredor en 1B (dp_chance 0.75); 0.9 > 0.75 → sin DP
     monkeypatch.setattr(random, "random", lambda: 0.9)
     runners, runs, event = advance_runners({"1b": "P1", "2b": None, "3b": None}, "OUT_GROUND", "BATTER")
     assert event == "OUT_GROUND"
-    assert runners == {"1b": "P1", "2b": None, "3b": None}
+    assert runners == {"1b": None, "2b": "P1", "3b": None}
     assert runs == 0
 
 
-def test_fly_out_keeps_runners_in_place():
+def test_fly_out_keeps_runners_in_place(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.99)  # nadie intenta avanzar
     runners, runs, event = advance_runners(_loaded(), "OUT_FLY", "BATTER")
     assert runners == _loaded()
     assert runs == 0
@@ -134,3 +137,67 @@ def test_sacrifice_bunt_advances_everyone_and_scores_from_third():
     assert event == "OUT_GROUND"
     assert runners == {"1b": None, "2b": "P1", "3b": "P2"}
     assert runs == 1
+
+
+# ---------------------------------------------------------------------------
+# Elevado de sacrificio y avance en roletazo
+# ---------------------------------------------------------------------------
+
+def _draws(monkeypatch, *values):
+    """Sorteos en orden; pedir uno de más hace fallar la prueba."""
+    sequence = iter(values)
+    monkeypatch.setattr(random, "random", lambda: next(sequence))
+
+
+def test_fly_out_can_score_runner_from_third(monkeypatch):
+    _draws(monkeypatch, 0.0, 0.99)  # anota 3B; 2B se queda
+    runners, runs, event = advance_runners(_loaded(), "OUT_FLY", "BATTER", outs_before=1)
+    assert event == "SACRIFICE_FLY"
+    assert runs == 1
+    assert runners == {"1b": "P1", "2b": "P2", "3b": None}
+
+
+def test_sacrifice_fly_can_move_runner_from_second(monkeypatch):
+    _draws(monkeypatch, 0.0, 0.0)
+    runners, runs, _ = advance_runners(_loaded(), "OUT_FLY", "BATTER")
+    assert runs == 1
+    assert runners == {"1b": "P1", "2b": None, "3b": "P2"}
+
+
+@pytest.mark.parametrize("event", ["OUT_FLY", "OUT_GROUND"])
+def test_two_outs_never_advance_or_score(monkeypatch, event):
+    _draws(monkeypatch)
+    bases = {"1b": None, "2b": "P2", "3b": "P3"}
+    runners, runs, final = advance_runners(bases, event, "BATTER", outs_before=2)
+    assert (runners, runs, final) == (bases, 0, event)
+
+
+def test_fly_out_without_runner_on_third_is_not_a_sacrifice(monkeypatch):
+    _draws(monkeypatch)
+    bases = {"1b": "P1", "2b": "P2", "3b": None}
+    assert advance_runners(bases, "OUT_FLY", "BATTER") == (bases, 0, "OUT_FLY")
+
+
+@pytest.mark.parametrize(
+    ("bases", "draws", "expected", "runs"),
+    [
+        # 2B avanza o se queda
+        ((None, "P2", None), (0.0,), (None, None, "P2"), 0),
+        ((None, "P2", None), (0.99,), (None, "P2", None), 0),
+        # 3B anota o se queda
+        ((None, None, "P3"), (0.0,), (None, None, None), 1),
+        ((None, None, "P3"), (0.99,), (None, None, "P3"), 0),
+        # 2B sólo avanza si 3B dejó libre la base
+        ((None, "P2", "P3"), (0.0, 0.0), (None, None, "P2"), 1),
+        ((None, "P2", "P3"), (0.99,), (None, "P2", "P3"), 0),
+        # Sin doble play (primer sorteo), 1B va obligado y empuja a 2B
+        (("P1", "P2", None), (0.99,), (None, "P1", "P2"), 0),
+        (("P1", None, "P3"), (0.99, 0.0), (None, "P1", None), 1),
+        (("P1", None, "P3"), (0.99, 0.99), (None, "P1", "P3"), 0),
+    ],
+)
+def test_ground_out_advances_runners(monkeypatch, bases, draws, expected, runs):
+    _draws(monkeypatch, *draws)
+    keys = ("1b", "2b", "3b")
+    result = advance_runners(dict(zip(keys, bases)), "OUT_GROUND", "BATTER", outs_before=1)
+    assert result == (dict(zip(keys, expected)), runs, "OUT_GROUND")

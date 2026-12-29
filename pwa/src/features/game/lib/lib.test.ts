@@ -12,6 +12,7 @@ describe('normalizeEventName', () => {
     ['1B', 'HIT_1B'],
     ['DOUBLE PLAY', 'DOUBLE_PLAY'],
     ['BB', 'WALK'],
+    ['SACRIFICE FLY', 'SACRIFICE_FLY'],
   ])('normaliza %s → %s', (input, expected) => {
     expect(normalizeEventName(input)).toBe(expected)
   })

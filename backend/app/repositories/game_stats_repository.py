@@ -18,7 +18,7 @@ from app.repositories.card_repository import get_card_by_id
 # ---------------------------------------------------------------------------
 # Clasificación declarativa de eventos (Open/Closed)
 # ---------------------------------------------------------------------------
-# Agregar un evento nuevo (p. ej. SACRIFICE_FLY) = añadir su entrada aquí.
+# Agregar un evento nuevo = añadir su entrada aquí.
 # Box score y stats de jugador lo heredan automáticamente: no se editan cadenas.
 _BAT_KEYS_BOX: dict[str, tuple[str, ...]] = {
     Event.HIT_1B.value: ("hits", "singles"),
@@ -59,9 +59,16 @@ _NON_PA_EVENT_TYPES = frozenset({
 })
 
 
+# Turnos completos que no cuentan como turno oficial al bate (AB).
+_NON_AT_BAT_PA_EVENT_TYPES = frozenset({
+    Event.WALK.value,
+    Event.SACRIFICE_FLY.value,
+})
+
+
 def _is_at_bat_event(evt_key: str) -> bool:
-    """True si el evento cuenta como turno al bate (ni walk ni no-PA)."""
-    return evt_key != Event.WALK.value and evt_key not in _NON_PA_EVENT_TYPES
+    """True si el evento cuenta como turno oficial al bate."""
+    return evt_key not in _NON_AT_BAT_PA_EVENT_TYPES and evt_key not in _NON_PA_EVENT_TYPES
 
 
 def _event_key(event_type) -> str:
@@ -205,7 +212,7 @@ def get_game_box_score(db, game_id: str) -> dict:
                 "walks": 0,
             }
 
-        # Contar at-bats (cualquier evento es un AB excepto walks y no-PA)
+        # Contar at-bats (cualquier evento es un AB excepto walks, elevados de sacrificio y no-PA)
         if _is_at_bat_event(evt_key):
             batters[event.batter_id]["at_bats"] += 1
 

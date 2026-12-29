@@ -183,6 +183,19 @@ def test_ponche_tras_jonron_no_registra_carreras(monkeypatch, db):
     assert _rows(db) == [("HOME_RUN", 4, 4), ("STRIKEOUT", 0, 0)]
 
 
+def test_elevado_de_sacrificio_impulsa_sin_contar_turno_oficial(monkeypatch, db):
+    from app.repositories import get_game_box_score
+
+    monkeypatch.setattr("app.engine.runner_manager.random.random", lambda: 0.0)
+    game = fixtures.make_game()
+    state = fixtures.make_state(runners={"1b": None, "2b": None, "3b": "R3"})
+    batter = state["active_batter"]
+    _play(monkeypatch, db, game, state, "NORMAL", "OUT_FLY")
+    assert _rows(db) == [("SACRIFICE_FLY", 1, 1)]
+    stats = get_game_box_score(db, "game_rbi")["batters"][batter]
+    assert (stats["at_bats"], stats["rbi"]) == (0, 1)
+
+
 def test_toque_con_corredor_en_tercera_anota(monkeypatch, db):
     monkeypatch.setattr("app.engine.tactical_actions.random.random", lambda: 0.0)
     game = fixtures.make_game()
