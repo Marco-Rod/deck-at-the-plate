@@ -779,85 +779,48 @@ export function StadiumPage() {
             </div>
           </div>
 
-          {/* Cartas tácticas del lanzador */}
-          {role === 'PITCHER' && (
-            <div className={styles.actionRow}>
-              <div className={styles.areaCards}>
-                <motion.div
-                  initial={{ x: -160, opacity: 0 }}
-                  animate={started ? { x: 0, opacity: 1 } : {}}
-                  transition={{ duration: 0.6, ease: 'easeOut', delay: 0.34 }}
-                >
-                  <TacticalCardsArea
-                    hand={tacticalHand}
-                    cards={tacticCards}
-                    role={role}
-                    activeTacticId={activeTacticId}
-                    selectedTacticalId={selectedTacticalId}
-                    disabled={Boolean(modalResult)}
-                    onSelect={setSelectedTacticalId}
-                  />
-                </motion.div>
-              </div>
-
-              <div className={styles.areaAction}>
-                <motion.div
-                  initial={{ y: 40, opacity: 0 }}
-                  animate={started ? { y: 0, opacity: 1 } : {}}
-                  transition={{ duration: 0.55, ease: 'easeOut', delay: 0.42 }}
-                >
-                  <LanzarButton
-                    label={t('game.tactic_pitch')}
-                    onClick={() => !modalResult && void handlePlay()}
-                  />
-                </motion.div>
-              </div>
+          <div className={styles.actionRow}>
+            <div className={styles.areaCards}>
+              <motion.div
+                initial={{ x: -160, opacity: 0 }}
+                animate={started ? { x: 0, opacity: 1 } : {}}
+                transition={{ duration: 0.6, ease: 'easeOut', delay: 0.34 }}
+              >
+                <TacticalCardsArea
+                  hand={tacticalHand}
+                  cards={tacticCards}
+                  role={role}
+                  activeTacticId={activeTacticId}
+                  selectedTacticalId={selectedTacticalId}
+                  disabled={Boolean(modalResult)}
+                  onSelect={setSelectedTacticalId}
+                />
+              </motion.div>
             </div>
-          )}
 
-          {role === 'BATTER' && (
-            <div className={styles.actionRow}>
-              <div className={styles.areaCards}>
-                <motion.div
-                  initial={{ x: -160, opacity: 0 }}
-                  animate={started ? { x: 0, opacity: 1 } : {}}
-                  transition={{ duration: 0.6, ease: 'easeOut', delay: 0.34 }}
-                >
-                  <div className="hidden desktop:block">
-                    <TacticalCardsArea
-                      hand={tacticalHand}
-                      cards={tacticCards}
-                      role={role}
-                      activeTacticId={activeTacticId}
-                      selectedTacticalId={selectedTacticalId}
-                      disabled={Boolean(modalResult)}
-                      onSelect={setSelectedTacticalId}
-                    />
-                  </div>
-                  <div className="desktop:hidden">
-                    <SwingSelector
-                      selected={selectedSwing}
-                      disabled={Boolean(modalResult)}
-                      onSelect={setSelectedSwing}
-                    />
-                  </div>
-                </motion.div>
+            {role === 'BATTER' && (
+              <div className="min-w-0 desktop:hidden">
+                <SwingSelector
+                  selected={selectedSwing}
+                  disabled={Boolean(modalResult)}
+                  onSelect={setSelectedSwing}
+                />
               </div>
+            )}
 
-              <div className={styles.areaAction}>
-                <motion.div
-                  initial={{ y: 40, opacity: 0 }}
-                  animate={started ? { y: 0, opacity: 1 } : {}}
-                  transition={{ duration: 0.55, ease: 'easeOut', delay: 0.42 }}
-                >
-                  <LanzarButton
-                    label={t(SWING_ACTION_KEYS[selectedSwing])}
-                    onClick={() => !modalResult && void handlePlay()}
-                  />
-                </motion.div>
-              </div>
+            <div className={`${styles.areaAction} ${role === 'PITCHER' ? styles.areaActionFull : ''}`}>
+              <motion.div
+                initial={{ y: 40, opacity: 0 }}
+                animate={started ? { y: 0, opacity: 1 } : {}}
+                transition={{ duration: 0.55, ease: 'easeOut', delay: 0.42 }}
+              >
+                <LanzarButton
+                  label={t(role === 'PITCHER' ? 'game.tactic_pitch' : SWING_ACTION_KEYS[selectedSwing])}
+                  onClick={() => !modalResult && void handlePlay()}
+                />
+              </motion.div>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

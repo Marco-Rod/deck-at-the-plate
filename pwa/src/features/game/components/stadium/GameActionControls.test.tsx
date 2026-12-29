@@ -46,6 +46,11 @@ describe('GameActionControls', () => {
     for (const card of screen.getAllByRole('button')) expect(card).toBeDisabled()
   })
 
+  it('explica el efecto de la carta elegida', () => {
+    renderHand({ selectedTacticalId: 't1', cards: { t1: { ...cards.t1, description: 'Efecto t1' } } })
+    expect(screen.getByText('Efecto t1', { selector: 'p' })).toBeInTheDocument()
+  })
+
   it('forwards the primary action', () => {
     const onClick = vi.fn()
     render(<LanzarButton label="Lanzar" onClick={onClick} />)
