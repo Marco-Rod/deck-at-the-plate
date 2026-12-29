@@ -123,14 +123,13 @@ def test_home_run_scores_all_and_clears_bases():
     assert state["last_runs_scored"] == 4
 
 
-def test_double_play_adds_second_out():
+def test_double_play_adds_second_out(monkeypatch):
+    monkeypatch.setattr("app.engine.runner_manager.random.random", lambda: 0.1)
     game = make_game(outs=0)
     state = make_state(runners={"1b": "R1", "2b": None, "3b": None})
     result = process_at_bat_transition(game, "OUT_GROUND", state)
-    # Con un RNG "favorable" al DP podría quedar en double play o out simple;
-    # el contrato congelado: outs >= 1 y evento en {OUT_GROUND, DOUBLE_PLAY}.
-    assert game.outs >= 1
-    assert result.final_event in (Event.OUT_GROUND, Event.DOUBLE_PLAY)
+    assert game.outs == 2
+    assert result.final_event == Event.DOUBLE_PLAY
 
 
 def test_inning_ends_on_three_outs():

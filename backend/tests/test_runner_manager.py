@@ -40,17 +40,55 @@ def test_walk_with_bases_loaded_forces_one_run():
 # HITS
 # ---------------------------------------------------------------------------
 
-def test_single_advances_and_scores_from_third():
+def test_single_advances_and_scores_from_third(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.99)  # nadie toma base extra
     runners, runs, event = advance_runners(_loaded(), "HIT_1B", "BATTER")
     assert runners == {"1b": "BATTER", "2b": "P1", "3b": "P2"}
     assert runs == 1  # solo P3 anota
     assert event == "HIT_1B"
 
 
-def test_double_scores_two_and_puts_batter_on_second():
+def test_double_scores_two_and_puts_batter_on_second(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.99)  # P1 se queda en tercera
     runners, runs, event = advance_runners(_loaded(), "HIT_2B", "BATTER")
     assert runners == {"1b": None, "2b": "BATTER", "3b": "P1"}
     assert runs == 2
+
+
+def test_single_runner_on_second_can_score_and_first_reaches_third(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.0)
+    runners, runs, _ = advance_runners(_loaded(), "HIT_1B", "BATTER")
+    assert runners == {"1b": "BATTER", "2b": None, "3b": "P1"}
+    assert runs == 2
+
+
+def test_single_runner_on_first_stops_at_second_if_third_is_taken(monkeypatch):
+    draws = iter([0.99, 0.0])  # P2 no anota: P1 no puede llegar a tercera
+    monkeypatch.setattr(random, "random", lambda: next(draws))
+    runners, runs, _ = advance_runners(
+        {"1b": "P1", "2b": "P2", "3b": None}, "HIT_1B", "BATTER"
+    )
+    assert runners == {"1b": "BATTER", "2b": "P1", "3b": "P2"}
+    assert runs == 0
+
+
+def test_single_scores_from_second_more_often_with_two_outs(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.6)
+    on_second = {"1b": None, "2b": "P2", "3b": None}
+    assert advance_runners(on_second, "HIT_1B", "BATTER", outs_before=0)[1] == 0
+    assert advance_runners(on_second, "HIT_1B", "BATTER", outs_before=2)[1] == 1
+
+
+def test_double_can_score_runner_from_first(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.0)
+    runners, runs, _ = advance_runners(_loaded(), "HIT_2B", "BATTER")
+    assert runners == {"1b": None, "2b": "BATTER", "3b": None}
+    assert runs == 3
+
+
+def test_loaded_bases_double_play_is_not_automatic(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.45)  # 0.41 con más corredores
+    assert advance_runners(_loaded(), "OUT_GROUND", "BATTER")[2] == "FORCE_OUT"
 
 
 def test_triple_scores_three_and_puts_batter_on_third():
@@ -76,7 +114,7 @@ def test_home_run_with_no_runners_scores_one():
 # ---------------------------------------------------------------------------
 
 def test_ground_out_with_runner_on_first_is_double_play(monkeypatch):
-    monkeypatch.setattr(random, "random", lambda: 0.1)  # 0.1 < 0.75 → DP
+    monkeypatch.setattr(random, "random", lambda: 0.1)  # 0.1 < 0.46 → DP
     runners, runs, event = advance_runners({"1b": "P1", "2b": None, "3b": None}, "OUT_GROUND", "BATTER")
     assert event == "DOUBLE_PLAY"
     assert runners == EMPTY  # P1 out en 2B, bateador out en 1B
@@ -92,7 +130,7 @@ def test_double_play_with_loaded_bases_runs_third(monkeypatch):
 
 
 def test_ground_out_without_double_play_forces_runner_to_second(monkeypatch):
-    # Solo corredor en 1B (dp_chance 0.75); 0.9 → sin DP ni forzado
+    # Solo corredor en 1B (dp_chance 0.46); 0.9 → sin DP ni forzado
     monkeypatch.setattr(random, "random", lambda: 0.9)
     runners, runs, event = advance_runners({"1b": "P1", "2b": None, "3b": None}, "OUT_GROUND", "BATTER")
     assert event == "OUT_GROUND"

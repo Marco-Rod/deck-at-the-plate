@@ -15,6 +15,7 @@ from app.engine.cpu_ai import (
     get_cpu_swing_action,
 )
 from app.engine.game_rules import MIN_PITCHES_TO_CHANGE
+from app.engine.plate_discipline import SWING_RATE_BY_COUNT
 
 
 def test_repertoire_matches_seed_values():
@@ -37,6 +38,7 @@ def test_pitch_action_easy_uses_center(monkeypatch):
 
 
 def test_swing_action_hard_only_normal_or_power(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.0)  # decide tirar
     monkeypatch.setattr(random, "choice", lambda seq: seq[0])
     action = get_cpu_swing_action("HARD")
     assert action["swing_type"] in (SwingType.NORMAL, SwingType.POWER)
@@ -49,6 +51,23 @@ def test_swing_action_medium_includes_take_and_guess(monkeypatch):
     assert action["swing_type"] in (SwingType.NORMAL, SwingType.POWER, SwingType.TAKE)
     assert action["guessed_zone"] is None
     assert action["guessed_pitch"] is None
+
+
+def test_cpu_tira_con_la_frecuencia_de_mlb_en_cada_cuenta():
+    random.seed(7)
+    for (balls, strikes), expected in SWING_RATE_BY_COUNT.items():
+        swings = sum(
+            get_cpu_swing_action("MEDIUM", balls, strikes)["swing_type"] != SwingType.TAKE
+            for _ in range(4000)
+        )
+        assert abs(swings / 4000 - expected) < 0.04
+
+
+def test_cpu_facil_persigue_mas(monkeypatch):
+    # 0.40 no alcanza para tirar en 0-0 en MEDIUM (0.322), pero sí en EASY (0.472).
+    monkeypatch.setattr(random, "random", lambda: 0.40)
+    assert get_cpu_swing_action("MEDIUM")["swing_type"] == SwingType.TAKE
+    assert get_cpu_swing_action("EASY")["swing_type"] != SwingType.TAKE
 
 
 def test_change_decision_requires_minimum_pitches():
