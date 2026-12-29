@@ -925,3 +925,36 @@ def test_play_tactic_ajena_403(client, game_factory, mutate_game, register_user)
         headers={"Authorization": f"Bearer {outsider['token']}"},
     )
     assert resp.status_code == 403
+
+
+# ------------------------------------------------------ conexión caída ---
+
+
+def test_swing_con_socket_caido_responde_200_y_juega_un_solo_lanzamiento(
+    client, game_factory, mutate_game, seed_session, monkeypatch
+):
+    # La jugada ya está guardada cuando se avisa: un socket muerto no puede
+    # devolver 500, porque el cliente lo tomaría como una jugada fallida.
+    from app.engine.websocket_manager import manager
+    from app.models import PitchEventLog
+
+    class _DeadSocket:
+        async def send_json(self, _data):
+            raise RuntimeError("socket cerrado")
+
+    ctx = game_factory()
+    mutate_game(ctx["game_id"], columns={"is_top_inning": False}, state=_bottom_state(ctx))
+    monkeypatch.setattr(
+        manager,
+        "active_connections",
+        {ctx["game_id"]: [(_DeadSocket(), ctx["me"]["user_id"])]},
+    )
+
+    assert _swing(client, ctx["game_id"], ctx["headers"]).status_code == 200
+
+    pitches = (
+        seed_session.query(PitchEventLog)
+        .filter(PitchEventLog.game_id == ctx["game_id"])
+        .count()
+    )
+    assert pitches == 1
