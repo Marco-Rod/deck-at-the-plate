@@ -35,7 +35,12 @@ export function toApiError(error: AxiosError): ApiError {
   return new ApiError(status, message, data)
 }
 
+/**
+ * Un POST no se reintenta solo: si se perdió la respuesta, el servidor pudo
+ * haberlo procesado ya, y repetir un swing o un lanzamiento juega otro.
+ */
 export function isRetriable(error: AxiosError): boolean {
+  if (error.config?.method?.toLowerCase() === 'post') return false
   if (!error.response) return true
   return error.response.status >= 500 && error.response.status < 600
 }

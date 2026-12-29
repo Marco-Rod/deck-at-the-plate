@@ -1,4 +1,7 @@
+import logging
 from typing import Dict, List, Tuple, Callable, Protocol
+
+logger = logging.getLogger(__name__)
 
 
 class WSConnection(Protocol):
@@ -35,10 +38,24 @@ class ConnectionManager:
             if not self.active_connections[game_id]:
                 del self.active_connections[game_id]
 
+    async def _send(self, connection: WSConnection, game_id: str, payload: dict) -> None:
+        """
+        Envía a un cliente; si su conexión ya se cayó, la retira y sigue.
+
+        Los avisos salen DESPUÉS de confirmar la jugada: un envío fallido no
+        puede convertir en error una jugada guardada ni dejar sin aviso al resto.
+        El cliente recibe el estado completo al reconectarse.
+        """
+        try:
+            await connection.send_json(payload)
+        except Exception as error:  # noqa: BLE001 - el tipo depende del servidor ASGI
+            logger.info("WS envio fallido, se retira la conexion: game=%s (%r)", game_id, error)
+            self.disconnect(connection, game_id)
+
     async def broadcast_to_game(self, game_id: str, message: dict):
         """Envia un evento en JSON a todos los jugadores conectados a la sala del partido."""
-        for connection, _ in self.active_connections.get(game_id, []):
-            await connection.send_json(message)
+        for connection, _ in list(self.active_connections.get(game_id, [])):
+            await self._send(connection, game_id, message)
 
     async def broadcast_to_game_view(self, game_id: str, build_message: Callable[[str], dict | None]):
         """
@@ -49,10 +66,11 @@ class ConnectionManager:
         Es el canal correcto para mensajes que incluyen ``state_data`` sujeto a
         Fog of War: permite sanitizar la información por jugador.
         """
-        for connection, user_id in self.active_connections.get(game_id, []):
+        for connection, user_id in list(self.active_connections.get(game_id, [])):
             payload = build_message(user_id)
             if payload is not None:
-                await connection.send_json(payload)
+                await self._send(connection, game_id, payload)
+
 
 # Instancia global para ser utilizada en los routers
 manager = ConnectionManager()
