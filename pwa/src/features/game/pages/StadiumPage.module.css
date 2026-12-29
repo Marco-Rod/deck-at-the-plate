@@ -305,8 +305,7 @@
 .pitchOptionSelected .pitchOptionVelocity { color: #d9f0e4; }
 .pitchSelectorEmpty { grid-column: span 2; color: #9aafa8; font-family: 'Oswald', sans-serif; font-size: 10px; letter-spacing: .12em; padding: 12px 4px; text-align: center; text-transform: uppercase; }
 
-.contextAction,
-.contextReadout {
+.contextAction {
   box-sizing: border-box;
   width: 100%;
   border: 1px solid rgba(232, 185, 93, .5);
@@ -328,8 +327,36 @@
 .contextAction:disabled { cursor: not-allowed; border-color: rgba(112, 136, 130, .28); background: rgba(5, 12, 15, .64); box-shadow: none; color: rgba(151, 171, 163, .52); }
 .contextAction:disabled:hover { border-color: rgba(112, 136, 130, .28); background: rgba(5, 12, 15, .64); box-shadow: none; }
 .pitcherChangeAction { min-height: 28px; padding: 5px 8px; font-size: 9px; }
-.contextReadout { border-color: rgba(111, 170, 158, .45); color: #bad4ca; }
-.contextReadoutMobile { padding: 8px; }
+/* Tipo de swing del bateador: un solo control de tres opciones. */
+.swingSelector { width: 100%; }
+.swingOptions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid rgba(111, 170, 158, .45);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.swingOption {
+  min-height: 44px;
+  padding: 4px 6px;
+  background: linear-gradient(145deg, rgba(20, 37, 37, .94), rgba(5, 13, 16, .94));
+  color: #bad4ca;
+  cursor: pointer;
+  font-family: 'Oswald', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  transition: background .16s ease, color .16s ease;
+}
+.swingOption + .swingOption { border-left: 1px solid rgba(111, 170, 158, .45); }
+.swingOption:hover:not(:disabled) { color: #f4dfae; }
+.swingOption:focus-visible { outline: 2px solid #ffdc91; outline-offset: -3px; }
+.swingOption:disabled { cursor: not-allowed; opacity: .55; }
+.swingOptionSelected { background: linear-gradient(145deg, #eabf68, #c9953f); color: #0b1517; }
+.swingOptionSelected:hover:not(:disabled) { color: #0b1517; }
+.swingHint { margin-top: 4px; color: #bad4ca; font-size: 12px; line-height: 1.2; text-align: center; }
 
 /* Modal de bullpen: conserva las fichas compactas del flujo de cambio, pero
    adopta el material oscuro y los bordes técnicos del estadio. */
