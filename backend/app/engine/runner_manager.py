@@ -6,7 +6,8 @@ jugada, calcula el nuevo mapa de bases y las carreras anotadas.
 
 Retorna: (new_runners, runs_scored, event_adjusted)
     - event_adjusted puede ser ``Event.DOUBLE_PLAY`` si se logró un doble play,
-      o ``Event.SACRIFICE_FLY`` si el corredor de tercera anotó en un elevado.
+      ``Event.FORCE_OUT`` si el out fue el corredor de primera en segunda, o
+      ``Event.SACRIFICE_FLY`` si el corredor de tercera anotó en un elevado.
 """
 from typing import Tuple
 import random
@@ -28,6 +29,10 @@ SAC_FLY_SECOND_ADVANCE_CHANCE = 0.41    # ...y además 2B pasa a 3B (201)
 GROUNDER_THIRD_SCORES_CHANCE = 0.55     # 3B anota, sin corredor en 1B (172)
 GROUNDER_THIRD_SCORES_WITH_FIRST_CHANCE = 0.83  # 3B anota, con corredor en 1B (36)
 GROUNDER_SECOND_ADVANCE_CHANCE = 0.70   # 2B pasa a 3B libre (490)
+# Roletazos con corredor en 1B que no terminan en doble play: el out es el
+# corredor de primera en segunda, y no el bateador. Medido aparte, en 1,200
+# partidos de MLB 2025; no cuenta los outs en tercera ni en home.
+FORCE_OUT_AT_SECOND_CHANCE = 0.56       # (1,748)
 
 
 def _advance_on_grounder(r1, r2, r3) -> Tuple[Runners, int]:
@@ -52,6 +57,17 @@ def _advance_on_grounder(r1, r2, r3) -> Tuple[Runners, int]:
     if r1:
         r1, r2 = None, r1
     return {"1b": r1, "2b": r2, "3b": r3}, runs
+
+
+def _force_out_at_second(r2, r3, batter) -> Tuple[Runners, int]:
+    """
+    Roletazo con el corredor de primera out en segunda y el bateador a salvo.
+
+    El de segunda va obligado a tercera. El de tercera anota siempre: en MLB
+    2025 lo hizo en 77 de 80 casos con corredores en primera y tercera, y con
+    bases llenas va obligado.
+    """
+    return {"1b": batter, "2b": None, "3b": r2}, 1 if r3 else 0
 
 
 def _advance_on_fly(r1, r2, r3) -> Tuple[Runners, int]:
@@ -82,6 +98,7 @@ def advance_runners(
         y cada corredor avanza una base; el de tercera anota.
     Retorna: (new_runners_dict, runs_scored, event_adjusted)
              - event_adjusted puede ser "DOUBLE_PLAY" si se logró un doble play
+               "FORCE_OUT" si el out fue el corredor de primera en segunda,
                o "SACRIFICE_FLY" si un elevado trajo una carrera
     """
     new_runners: Runners = {"1b": None, "2b": None, "3b": None}
@@ -190,6 +207,9 @@ def advance_runners(
                     "2b": None,           # r1 out en 2B
                     "3b": r2 if r2 else None  # r2 avanza a 3B o queda vacío
                 }
+            elif random.random() < FORCE_OUT_AT_SECOND_CHANCE:
+                new_runners, runs = _force_out_at_second(r2, r3, current_batter_id)
+                event_adjusted = Event.FORCE_OUT
             else:
                 # ❌ No se logró el doble play, solo out del bateador
                 new_runners, runs = _advance_on_grounder(r1, r2, r3)

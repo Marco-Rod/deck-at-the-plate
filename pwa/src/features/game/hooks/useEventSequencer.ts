@@ -93,6 +93,17 @@ export const EVENT_SEQUENCES: Record<string, EventSequence> = {
       { name: 'close-modal', delay: 2800 },
     ],
   },
+  FORCE_OUT: {
+    displayDuration: 2600,
+    steps: [
+      { name: 'show-modal', delay: 0 },
+      { name: 'update-score', delay: 2700 },
+      { name: 'update-outs', delay: 2700 },
+      { name: 'update-runners', delay: 2800 },
+      { name: 'check-inning-end', delay: 2900 },
+      { name: 'close-modal', delay: 3000 },
+    ],
+  },
   BALL: {
     displayDuration: 1800,
     steps: [

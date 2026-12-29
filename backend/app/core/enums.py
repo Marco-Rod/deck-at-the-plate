@@ -42,6 +42,7 @@ class Event(str, enum.Enum):
     OUT_FLY = "OUT_FLY"
     OUT_GROUND = "OUT_GROUND"
     SACRIFICE_FLY = "SACRIFICE_FLY"
+    FORCE_OUT = "FORCE_OUT"
     DOUBLE_PLAY = "DOUBLE_PLAY"
     GAME_OVER = "GAME_OVER"
 
@@ -74,6 +75,7 @@ class Event(str, enum.Enum):
             Event.OUT_FLY,
             Event.OUT_GROUND,
             Event.SACRIFICE_FLY,
+            Event.FORCE_OUT,
             Event.DOUBLE_PLAY,
         )
 
