@@ -21,11 +21,18 @@ def advance_runners(
     runners: Runners,
     event: str,
     current_batter_id: str = "BATTER",
+    *,
+    outs_before: int = 0,
+    sacrifice_bunt: bool = False,
 ) -> Tuple[Runners, int, str]:
     """
     Calcula el nuevo estado de las bases y el número de carreras anotadas.
     
     runners: {"1b": id_or_None, "2b": id_or_None, "3b": id_or_None}
+    outs_before: outs que había ANTES de la jugada. Con dos outs no puede haber
+        doble play: el primer out ya termina la media entrada.
+    sacrifice_bunt: el OUT_GROUND viene de un toque exitoso. El bateador es out
+        y cada corredor avanza una base; el de tercera anota.
     Retorna: (new_runners_dict, runs_scored, event_adjusted)
              - event_adjusted puede ser "DOUBLE_PLAY" si se logró un doble play
     """
@@ -87,11 +94,18 @@ def advance_runners(
         if r3: runs += 1
         # Las bases quedan vacías (new_runners en Nones)
 
+    # --- TOQUE DE SACRIFICIO ---
+    elif sacrifice_bunt and event == Event.OUT_GROUND:
+        if r3:
+            runs += 1
+        new_runners = {"1b": None, "2b": r1, "3b": r2}
+
     # --- OUTS EN JUEGO (OUT_GROUND, OUT_FLY) ---
     # Posible DOUBLE PLAY si hay corredor en 1B y es roletazo al cuadro
     elif event in (Event.OUT_GROUND, Event.OUT_FLY):
         # Detectar doble play: corredor en 1B + roletazo al cuadro (OUT_GROUND)
-        if event == Event.OUT_GROUND and r1 is not None:
+        # con menos de dos outs.
+        if event == Event.OUT_GROUND and r1 is not None and outs_before < 2:
             # Hay corredor en primera → intentar doble play
             # ⭐ ESPECIAL: Si hay bases llenas, el doble play es automático (100%)
             if r1 is not None and r2 is not None and r3 is not None:

@@ -37,7 +37,7 @@ un solo rótulo:
 *   ``CALIBRATED_BASELINE_V1_ENGINE_BUILD`` = ``4ee14a8``. No se mueve. Es la
     revisión histórica contra la que 003A compara, y no pretende describir el
     runtime.
-*   ``ENGINE_BUILD`` pasa a ``engine-20261001-datap4``. El fix de
+*   ``ENGINE_BUILD`` pasó a ``engine-20261001-datap4``. El fix de
     ``Position.PITCHER`` (DATA-AUDIT-001) cambió el comportamiento observable
     de 403 cartas del catálogo activo sin tocar ``calculator.py``. Mantener el
     rótulo viejo para que este test siguiera apuntando al mismo valor habría
@@ -115,7 +115,9 @@ def test_ancla_historica_de_calibrated_baseline_v1_no_se_mueve():
 def test_engine_build_refleja_el_runtime_productivo_actual():
     # Bump por DATA-AUDIT-001: el fix de Position.PITCHER cambió el
     # comportamiento observable de 403 cartas aunque no tocara calculator.py.
-    assert ENGINE_BUILD == "engine-20261001-datap4"
+    # Bump 2026-12-29: correcciones de ponche, doble play, corredor de extra
+    # innings, toque y robo (ver app/engine/build.py).
+    assert ENGINE_BUILD == "engine-20261229-reglas"
     # El ancla congelada y el runtime son valores distintos por construcción.
     assert ENGINE_BUILD != CALIBRATED_BASELINE_V1_ENGINE_BUILD
 

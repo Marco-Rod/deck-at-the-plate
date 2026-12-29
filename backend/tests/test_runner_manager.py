@@ -110,3 +110,27 @@ def test_unknown_event_keeps_runners_in_place():
     assert runners == _loaded()
     assert runs == 0
     assert event == "STRIKEOUT"
+
+
+def test_ground_out_with_two_outs_is_never_double_play(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.0)
+    for bases in ({"1b": "P1", "2b": None, "3b": None}, _loaded()):
+        runners, runs, event = advance_runners(bases, "OUT_GROUND", "BATTER", outs_before=2)
+        assert event == "OUT_GROUND"
+        assert runners == bases
+        assert runs == 0
+
+
+def test_ground_out_with_one_out_can_be_double_play(monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.0)
+    _, _, event = advance_runners(_loaded(), "OUT_GROUND", "BATTER", outs_before=1)
+    assert event == "DOUBLE_PLAY"
+
+
+def test_sacrifice_bunt_advances_everyone_and_scores_from_third():
+    runners, runs, event = advance_runners(
+        _loaded(), "OUT_GROUND", "BATTER", sacrifice_bunt=True
+    )
+    assert event == "OUT_GROUND"
+    assert runners == {"1b": None, "2b": "P1", "3b": "P2"}
+    assert runs == 1

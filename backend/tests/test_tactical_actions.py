@@ -5,7 +5,11 @@ Congelan el comportamiento actual de resolve_bunt() y resolve_steal().
 """
 
 import random
+from types import SimpleNamespace
 
+import pytest
+
+from app.engine.steal_actions import steal_attempt
 from app.engine.tactical_actions import resolve_bunt, resolve_steal
 
 
@@ -72,3 +76,21 @@ def test_steal_failure(monkeypatch):
     success, description = resolve_steal(PITCHER, {"1b": "P1", "2b": None, "3b": None}, "2b")
     assert success is False
     assert "Out" in description
+
+
+@pytest.mark.parametrize(
+    ("runners", "target"),
+    [
+        ({"1b": None, "2b": None, "3b": None}, "2b"),
+        ({"1b": "P1", "2b": "P2", "3b": None}, "2b"),
+        ({"1b": "P1", "2b": "P2", "3b": "P3"}, "3b"),
+        ({"1b": None, "2b": "P2", "3b": None}, "home"),
+    ],
+)
+def test_impossible_steal_costs_no_out_and_keeps_runners(runners, target):
+    game = SimpleNamespace(outs=2)
+    state = {"runners": dict(runners)}
+    success, _ = steal_attempt(game, state, target, PITCHER)
+    assert success is False
+    assert game.outs == 2
+    assert state == {"runners": runners}

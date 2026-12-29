@@ -58,6 +58,23 @@ def resolve_bunt(
         return Event.STRIKE_LOOKING, "Toque defectuoso de foul.", False
 
 
+def steal_rejection(runners: Runners, target_base: str) -> str | None:
+    """
+    Motivo por el que el robo no puede intentarse, o ``None`` si es válido.
+
+    Un intento rechazado no es una jugada: no cuesta out ni mueve corredores.
+    """
+    if target_base not in (RunnerBase.SECOND, RunnerBase.THIRD):
+        return "Base de destino no válida para robo."
+
+    from_base = RunnerBase.FIRST if target_base == RunnerBase.SECOND else RunnerBase.SECOND
+    if not runners.get(from_base):
+        return f"No hay corredor en {from_base.upper()} para intentar el robo."
+    if runners.get(target_base):
+        return f"La {target_base.upper()} ya está ocupada: no se puede intentar el robo."
+    return None
+
+
 def resolve_steal(
     pitcher_attrs: PitcherAttrs,
     runners: Runners,
@@ -69,12 +86,9 @@ def resolve_steal(
     
     Retorna: (success, description)
     """
-    if target_base not in (RunnerBase.SECOND, RunnerBase.THIRD):
-        return False, "Base de destino no válida para robo."
-
-    from_base = RunnerBase.FIRST if target_base == RunnerBase.SECOND else RunnerBase.SECOND
-    if not runners.get(from_base):
-        return False, f"No hay corredor en {from_base.upper()} para intentar el robo."
+    rejection = steal_rejection(runners, target_base)
+    if rejection:
+        return False, rejection
 
     ctl = pitcher_attrs.get("control", 50)
     vel = pitcher_attrs.get("velocidad", 50)

@@ -473,18 +473,13 @@ async def resolve_swing(
 
     # --- 3. Procesamiento especial de BUNT (trace aditivo en el resolver) ---
     trace: dict = {}
+    sacrifice_bunt = False
     if swing_type == "BUNT":
-        raw_event, description, sac_success = resolve_bunt(
+        # El avance de los corredores lo aplica la transición de estado (paso 6),
+        # que también anota la carrera del corredor de tercera.
+        raw_event, description, sacrifice_bunt = resolve_bunt(
             pitcher_attrs, batter_attrs, state.get("runners", {}), _trace=trace,
         )
-        if sac_success and any(state.get("runners", {}).values()):
-            runners = state.get("runners", {})
-            new_runners = {"1b": None, "2b": None, "3b": None}
-            if runners.get("2b"):
-                new_runners["3b"] = runners["2b"]
-            if runners.get("1b"):
-                new_runners["2b"] = runners["1b"]
-            state["runners"] = new_runners
     else:
         # --- 4. Modificadores de cartas tácticas ---
         tactics_modifiers = apply_tactic_modifiers(active_tactics, db)
@@ -505,7 +500,9 @@ async def resolve_swing(
         trace = traced_play.trace
 
     # --- 6. Transición de estado ---
-    at_bat_ended, inning_ended, event, description = process_at_bat_transition(game, raw_event, state)
+    at_bat_ended, inning_ended, event, description = process_at_bat_transition(
+        game, raw_event, state, sacrifice_bunt=sacrifice_bunt
+    )
 
     # --- 6.5 Telemetría pitch-by-pitch (P5-A) ---
     # El log se escribe DESPUÉS de cerrar la resolución del pitch (regla del

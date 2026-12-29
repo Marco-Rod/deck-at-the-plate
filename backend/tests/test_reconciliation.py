@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from app.core.engine_types import PlayResult, TracedPlay
 from app.engine import game_actions
 from app.services.game_reconciliation import reconcile_game
+from tests import fixtures
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +138,60 @@ def test_box_score_y_pitch_logs_son_opcionales():
 class _FakePitcher:
     def get_pitch_stats(self, _pitch_type):
         return None
+
+
+def _play(monkeypatch, db, game, state, swing_type, raw_event=None):
+    """Un pitch por ``resolve_swing`` con cartas simuladas y BD real."""
+    card = SimpleNamespace(id="c", player_id=None, name="C", get_pitch_stats=lambda _p: None)
+    monkeypatch.setattr(game_actions, "get_card_by_id", lambda _db, _cid: card)
+    monkeypatch.setattr(game_actions, "map_card_to_pitcher_attrs", lambda _c: {})
+    monkeypatch.setattr(game_actions, "map_card_to_batter_attrs", lambda _c: {})
+    monkeypatch.setattr(game_actions, "apply_pitcher_fatigue", lambda attrs, *_: attrs)
+    monkeypatch.setattr(game_actions, "apply_tactic_modifiers", lambda *_: {})
+    monkeypatch.setattr(game_actions, "_record_pitch_telemetry", lambda *a, **k: None)
+    monkeypatch.setattr(game_actions, "build_play_resolved_payload", lambda *_a, **_k: {})
+    monkeypatch.setattr(
+        game_actions, "calculate_play_outcome_with_trace",
+        lambda **_k: TracedPlay(result=PlayResult(raw_event, ""), trace={}),
+    )
+    state["current_pitch"] = {"pitch_type": "4-SEAM", "zone": 5}
+    asyncio.run(
+        game_actions.resolve_swing(
+            game=game, state=state, swing_type=swing_type, guessed_zone=None,
+            guessed_pitch=None, db=db, game_id="game_rbi", pending_broadcasts=[],
+        )
+    )
+
+
+def _rows(db):
+    from app.models import GameEventLog
+
+    return [
+        (e.event_type, e.runs_scored, e.rbi)
+        for e in db.query(GameEventLog)
+        .filter(GameEventLog.game_id == "game_rbi")
+        .order_by(GameEventLog.sequence_no)
+    ]
+
+
+def test_ponche_tras_jonron_no_registra_carreras(monkeypatch, db):
+    game = fixtures.make_game()
+    state = fixtures.make_state(runners={"1b": "R1", "2b": "R2", "3b": "R3"})
+    _play(monkeypatch, db, game, state, "NORMAL", "HOME_RUN")
+    game.strikes = 2
+    _play(monkeypatch, db, game, state, "NORMAL", "STRIKE_SWINGING")
+    assert _rows(db) == [("HOME_RUN", 4, 4), ("STRIKEOUT", 0, 0)]
+
+
+def test_toque_con_corredor_en_tercera_anota(monkeypatch, db):
+    monkeypatch.setattr("app.engine.tactical_actions.random.random", lambda: 0.0)
+    game = fixtures.make_game()
+    state = fixtures.make_state(runners={"1b": "R1", "2b": None, "3b": "R3"})
+    _play(monkeypatch, db, game, state, "BUNT")
+    assert game.score_away == 1
+    assert game.outs == 1
+    assert state["runners"] == {"1b": None, "2b": "R1", "3b": None}
+    assert _rows(db) == [("OUT_GROUND", 1, 1)]
 
 
 def test_walk_off_se_registra_como_play_real(monkeypatch, db):

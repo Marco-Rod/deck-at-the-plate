@@ -57,7 +57,7 @@ def test_resolve_swing_propagates_event_store_failures(monkeypatch):
     monkeypatch.setattr(
         game_actions,
         "process_at_bat_transition",
-        lambda *_args: (True, False, "HIT_1B", "Hit"),
+        lambda *_args, **_kwargs: (True, False, "HIT_1B", "Hit"),
     )
 
     def fail_record(**_kwargs):

@@ -78,7 +78,7 @@ def _capture_resolve_swing(monkeypatch, pitch_counts):
     monkeypatch.setattr(
         game_actions,
         "process_at_bat_transition",
-        lambda *_args: (False, False, "BALL", "Bola"),
+        lambda *_args, **_kwargs: (False, False, "BALL", "Bola"),
     )
     monkeypatch.setattr(
         game_actions,

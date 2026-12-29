@@ -336,6 +336,7 @@ def test_steal_con_corredor_en_primera(client, game_factory, mutate_game, broadc
     lineup = ctx["roster"]["lineup"]
     mutate_game(
         ctx["game_id"],
+        columns={"is_top_inning": False},
         state={"runners": {"1b": lineup[1], "2b": None, "3b": None}},
     )
     resp = client.post(
@@ -354,15 +355,31 @@ def test_steal_con_corredor_en_primera(client, game_factory, mutate_game, broadc
     assert "STEAL_RESOLVED" in types
 
 
-def test_steal_sin_corredor_devuelve_error_descripcion(client, game_factory):
+def test_steal_fuera_de_turno_403(client, game_factory, mutate_game):
+    # En la Alta el humano (HOME) lanza: no puede mandar a robar a la CPU.
     ctx = game_factory()
+    mutate_game(
+        ctx["game_id"], state={"runners": {"1b": "X", "2b": None, "3b": None}}
+    )
+    resp = client.post(
+        f"/api/v1/games/{ctx['game_id']}/steal",
+        json={"target_base": "2b"},
+        headers=ctx["headers"],
+    )
+    assert resp.status_code == 403
+
+
+def test_steal_sin_corredor_devuelve_error_descripcion(client, game_factory, mutate_game):
+    ctx = game_factory()
+    mutate_game(ctx["game_id"], columns={"is_top_inning": False}, state={})
     resp = client.post(
         f"/api/v1/games/{ctx['game_id']}/steal",
         json={"target_base": "2b"},
         headers=ctx["headers"],
     )
     assert resp.status_code == 200
-    assert isinstance(resp.json()["success"], bool)
+    assert resp.json()["success"] is False
+    assert resp.json()["outs"] == 0  # no hubo jugada: no cuesta out
 
 
 def test_steal_ajena_403(client, game_factory, register_user):
@@ -385,6 +402,7 @@ def test_steal_registra_evento_no_pa_en_el_stream(
     lineup = ctx["roster"]["lineup"]
     mutate_game(
         ctx["game_id"],
+        columns={"is_top_inning": False},
         state={"runners": {"1b": lineup[1], "2b": None, "3b": None}},
     )
     resp = client.post(
@@ -419,14 +437,28 @@ def test_steal_registra_evento_no_pa_en_el_stream(
         assert ev.outs == 1  # out por robo (no era el tercer out)
 
 
-def test_steal_sin_corredor_no_escribe_evento(client, game_factory, seed_session):
+@pytest.mark.parametrize(
+    "runners",
+    [
+        {"1b": None, "2b": None, "3b": None},
+        {"1b": "X", "2b": "Y", "3b": None},
+    ],
+    ids=["sin-corredor", "base-ocupada"],
+)
+def test_steal_imposible_no_escribe_evento(
+    client, game_factory, mutate_game, seed_session, runners
+):
     ctx = game_factory()
+    mutate_game(
+        ctx["game_id"], columns={"is_top_inning": False}, state={"runners": runners}
+    )
     resp = client.post(
         f"/api/v1/games/{ctx['game_id']}/steal",
         json={"target_base": "2b"},
         headers=ctx["headers"],
     )
     assert resp.status_code == 200
+    assert resp.json()["runners"] == runners
     seed_session.expire_all()
     count = (
         seed_session.query(GameEventLog)
