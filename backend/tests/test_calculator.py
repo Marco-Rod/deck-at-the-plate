@@ -255,17 +255,17 @@ def test_poder_promedio_no_da_bono(monkeypatch):
 
 
 def _matchup(whiff=0.0, power=0.0):
-    return {"batter_side": "L", "pitcher_hand": "R",
+    return {"batter_side": "L", "pitcher_hand": "R", "head_to_head_pa": 0,
             "whiff_points": whiff, "power_points": power}
 
 
-def test_ajuste_por_mano_mueve_la_calidad_del_batazo(monkeypatch):
+def test_ajuste_del_duelo_mueve_la_calidad_del_batazo(monkeypatch):
     assert _hit_with(70, 95.0, monkeypatch) == "HIT_3B"
     assert _hit_with(70, 95.0, monkeypatch, matchup_modifiers=_matchup(power=2)) == "HOME_RUN"
     assert _hit_with(70, 95.0, monkeypatch, matchup_modifiers=_matchup(power=-3)) == "HIT_2B"
 
 
-def test_ajuste_por_mano_mueve_el_abanicado(monkeypatch):
+def test_ajuste_del_duelo_mueve_el_abanicado(monkeypatch):
     # Umbral base 32.0 con todo en 50: un draw de 33 sólo abanica con ajuste.
     for whiff, expected in ((0.0, "FOUL"), (2.0, "STRIKE_SWINGING")):
         monkeypatch.setattr(random, "uniform", _uniform_sequence([33.0]))

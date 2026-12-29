@@ -165,6 +165,20 @@ crea su propia edición y un catálogo candidato con cartas nuevas; el catálogo
 siguen en los inventarios, pero ya no salen en sobres. Repetir la misma fecha
 no crea otro catálogo.
 
+### 5. Cargar el historial directo
+
+Descarga el historial de carrera entre los pitchers y bateadores que tienen
+carta. Es opcional: sin él, los duelos se resuelven con las demás estadísticas.
+
+```powershell
+docker compose exec backend python -m etl.cli import-career-matchups
+```
+
+Hace una consulta por pitcher, unos 2 segundos cada una. No cambia las cartas ni
+el catálogo. Se puede repetir para actualizarlo o después de crear un catálogo
+con jugadores nuevos. Si algún pitcher falla, el comando termina con error,
+conserva lo ya guardado y basta con volver a ejecutarlo.
+
 ### Clutch en una base con datos anteriores a la migración 0047
 
 Los eventos Statcast cargados antes no guardaban marcador ni corredores. Después

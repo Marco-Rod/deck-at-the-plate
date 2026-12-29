@@ -4,10 +4,8 @@ Módulo: platoon
 Ventaja o desventaja del turno según la mano del pitcher y el lado del bateador.
 
 Convierte los splits reales (bateador contra zurdos/derechos, pitcher contra
-zurdos/derechos) en dos ajustes que ``calculator`` suma a su resolución:
-
-    whiff_points   puntos de porcentaje sobre la tasa de abanicado
-    power_points   puntos sobre el ``power_score`` de la bola en juego
+zurdos/derechos) en un desvío de tasas que ``app.engine.matchup`` combina con el
+historial directo.
 
 Los ratings de la carta ya describen al jugador en general, así que aquí sólo
 entra la DIFERENCIA contra una mano u otra:
@@ -24,7 +22,6 @@ sin splits se usa la brecha de la liga y sin manos conocidas no hay ajuste.
 
 from typing import Mapping, NamedTuple, Optional
 
-from app.core.engine_types import MatchupModifiers
 from app.core.enums import BatterSide, Handedness, ThrowHand
 
 L, R = BatterSide.LEFT.value, BatterSide.RIGHT.value
@@ -33,19 +30,12 @@ L, R = BatterSide.LEFT.value, BatterSide.RIGHT.value
 # lo mismo que el promedio de la liga.
 PLATOON_STABILIZATION_PA = 200
 
-# Topes por turno: la mano inclina el duelo, no lo decide.
-MAX_WHIFF_POINTS = 6.0
-MAX_POWER_POINTS = 5.0
-
 # Bases promedio de un hit que no fue jonrón (MLB 2026).
 _BASES_PER_NON_HR_HIT = 1.26
-# Un punto de power_score mueve 1% de las bolas en juego por cada uno de los
-# cuatro umbrales de hit (1B, 2B, 3B, HR): 0.04 bases por bola en juego.
-_BASES_PER_POWER_POINT = 0.04
 
 
 class SplitLine(NamedTuple):
-    """Totales de un jugador contra una sola mano."""
+    """Totales de un jugador contra una mano o contra un rival."""
 
     pa: int
     swings: int
@@ -56,20 +46,20 @@ class SplitLine(NamedTuple):
     strikeouts: int
 
 
-class _Rates(NamedTuple):
+class Rates(NamedTuple):
     whiff: float  # abanicados / swings
     bases: float  # bases por bola en juego
 
 
 # MLB 2026, temporada regular completa (Baseball Savant, 183,849 PA).
 # Clave: (lado del bateador, mano del pitcher).
-_LEAGUE_CELLS: dict[tuple[str, str], _Rates] = {
-    (L, L): _Rates(0.2571, 0.4826),
-    (L, R): _Rates(0.2445, 0.5301),
-    (R, L): _Rates(0.2490, 0.5220),
-    (R, R): _Rates(0.2576, 0.5074),
+_LEAGUE_CELLS: dict[tuple[str, str], Rates] = {
+    (L, L): Rates(0.2571, 0.4826),
+    (L, R): Rates(0.2445, 0.5301),
+    (R, L): Rates(0.2490, 0.5220),
+    (R, R): Rates(0.2576, 0.5074),
 }
-_LEAGUE_OVERALL = _Rates(0.2508, 0.5164)
+LEAGUE_OVERALL = Rates(0.2508, 0.5164)
 # Proporción de PA contra zurdos: de pitchers (para el bateador) y de bateadores
 # (para el pitcher). Sólo se usa cuando el jugador no trae splits.
 _LEAGUE_SHARE_VS_LHP = 0.30
@@ -85,25 +75,35 @@ def effective_batter_side(bats: Optional[str], throws: Optional[str]) -> Optiona
     return bats if bats in (L, R) else None
 
 
-def _rates(line: SplitLine) -> Optional[_Rates]:
+def split_rates(line: SplitLine) -> tuple[Optional[float], Optional[float]]:
+    """(abanicados por swing, bases por bola en juego); ``None`` sin denominador."""
     balls_in_play = line.pa - line.walks - line.strikeouts
-    if line.swings <= 0 or balls_in_play <= 0:
-        return None
     bases = (line.hits - line.home_runs) * _BASES_PER_NON_HR_HIT + line.home_runs * 4
-    return _Rates(line.whiffs / line.swings, bases / balls_in_play)
+    return (
+        line.whiffs / line.swings if line.swings > 0 else None,
+        bases / balls_in_play if balls_in_play > 0 else None,
+    )
+
+
+def complete_rates(line: Optional[SplitLine]) -> Optional[Rates]:
+    """Ambas tasas, o ``None`` si falta alguna."""
+    if line is None:
+        return None
+    whiff, bases = split_rates(line)
+    return None if whiff is None or bases is None else Rates(whiff, bases)
 
 
 def _player_deviation(
     splits: Mapping[str, SplitLine],
     faced: str,
-    league_vs_left: _Rates,
-    league_vs_right: _Rates,
+    league_vs_left: Rates,
+    league_vs_right: Rates,
     league_share_left: float,
-) -> _Rates:
+) -> Rates:
     """Desvío del jugador contra ``faced`` (L/R) respecto a su propio promedio."""
     left, right = splits.get(L), splits.get(R)
-    left_rates = _rates(left) if left else None
-    right_rates = _rates(right) if right else None
+    left_rates = complete_rates(left)
+    right_rates = complete_rates(right)
 
     weight = 0.0
     share_left = league_share_left
@@ -122,52 +122,41 @@ def _player_deviation(
             gap += weight * (own_gap - gap)
         return share * gap
 
-    return _Rates(deviation("whiff"), deviation("bases"))
+    return Rates(deviation("whiff"), deviation("bases"))
 
 
-def _clamp(value: float, limit: float) -> float:
-    return max(-limit, min(limit, value))
-
-
-def platoon_modifiers(
+def platoon_shift(
     *,
-    bats: Optional[str],
-    throws: Optional[str],
-    batter_splits: Mapping[str, SplitLine] | None = None,
-    pitcher_splits: Mapping[str, SplitLine] | None = None,
-) -> Optional[MatchupModifiers]:
-    """Ajuste del turno por manos, o ``None`` si alguna mano es desconocida.
+    side: str,
+    throws: str,
+    bats: str,
+    batter_splits: Mapping[str, SplitLine],
+    pitcher_splits: Mapping[str, SplitLine],
+) -> Rates:
+    """Desvío esperado del cruce respecto a sumar los promedios de ambos.
 
     Args:
-        bats:           Mano declarada del bateador (L/R/S).
+        side:           Lado desde el que batea en este turno (L/R).
         throws:         Mano del pitcher (L/R).
+        bats:           Mano declarada del bateador (L/R/S).
         batter_splits:  Totales del bateador por mano del pitcher.
         pitcher_splits: Totales del pitcher por lado del bateador.
     """
-    side = effective_batter_side(bats, throws)
-    if side is None or throws not in (L, R):
-        return None
-
     # Un ambidiestro batea de un lado distinto contra cada mano, y su brecha
     # normal de liga compara esos dos lados.
     batter = _player_deviation(
-        batter_splits or {}, throws,
+        batter_splits, throws,
         _LEAGUE_CELLS[(effective_batter_side(bats, L), L)],
         _LEAGUE_CELLS[(effective_batter_side(bats, R), R)],
         _LEAGUE_SHARE_VS_LHP,
     )
     pitcher = _player_deviation(
-        pitcher_splits or {}, side,
+        pitcher_splits, side,
         _LEAGUE_CELLS[(L, throws)], _LEAGUE_CELLS[(R, throws)],
         _LEAGUE_SHARE_VS_LHB,
     )
     cell = _LEAGUE_CELLS[(side, throws)]
-    whiff = batter.whiff + pitcher.whiff - (cell.whiff - _LEAGUE_OVERALL.whiff)
-    bases = batter.bases + pitcher.bases - (cell.bases - _LEAGUE_OVERALL.bases)
-
-    return {
-        "batter_side": side,
-        "pitcher_hand": throws,
-        "whiff_points": _clamp(whiff * 100.0, MAX_WHIFF_POINTS),
-        "power_points": _clamp(bases / _BASES_PER_POWER_POINT, MAX_POWER_POINTS),
-    }
+    return Rates(
+        batter.whiff + pitcher.whiff - (cell.whiff - LEAGUE_OVERALL.whiff),
+        batter.bases + pitcher.bases - (cell.bases - LEAGUE_OVERALL.bases),
+    )
