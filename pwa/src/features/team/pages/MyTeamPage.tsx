@@ -8,7 +8,7 @@ import { bestCardFor } from '@/features/team/lib/cardHelpers'
 import { PlayerCard as PlayerCardComponent } from '@/features/cards/components/PlayerCard'
 import { Button, Spinner } from '@/shared/ui'
 import type { PlayerCard } from '@/shared/api/types'
-import { isPitcherCard } from '@/shared/lib/playerPositions'
+import { isPitcherCard, isTwoWayCard } from '@/shared/lib/playerPositions'
 
 interface FieldSlot {
   id: string
@@ -80,9 +80,9 @@ export function MyTeamPage() {
     return inv
       .filter((item) => {
         const card = item.card
-        const isTWP = card.position === 'TWP' || card.is_two_way
+        const isTWP = isTwoWayCard(card)
         if (!isTWP && assignedCardIds.has(card.id) && card.id !== currentId) return false
-        if (activeSlot === 'P') return isPitcherCard(card) || isTWP
+        if (activeSlot === 'P') return isPitcherCard(card)
         if (activeSlot === 'DH') return !isPitcherCard(card) || isTWP
         return card.position === activeSlot
       })
@@ -129,19 +129,16 @@ export function MyTeamPage() {
       }
     }
 
-    const pitcher = bestCardFor(
-      inv,
-      (c) => isPitcherCard(c) || c.position === 'TWP' || c.is_two_way,
-    )
+    const pitcher = bestCardFor(inv, isPitcherCard)
     if (pitcher) {
       assigned['P'] = pitcher.id
-      if (!(pitcher.position === 'TWP' || pitcher.is_two_way)) usedCardIds.add(pitcher.id)
+      if (!isTwoWayCard(pitcher)) usedCardIds.add(pitcher.id)
     }
 
-    const dh = bestCardFor(inv, (c) => {
-      const isTWP = c.position === 'TWP' || c.is_two_way
-      return (!usedCardIds.has(c.id) || isTWP) && !isPitcherCard(c)
-    })
+    const dh = bestCardFor(
+      inv,
+      (c) => isTwoWayCard(c) || (!usedCardIds.has(c.id) && !isPitcherCard(c)),
+    )
     if (dh) assigned['DH'] = dh.id
 
     await syncLineup(assigned)
@@ -150,7 +147,7 @@ export function MyTeamPage() {
   const handleSelectCardForSlot = async (card: PlayerCard) => {
     const next = { ...lineup }
     for (const [s, c] of Object.entries(next)) {
-      if (c === card.id && s !== activeSlot && !(card.position === 'TWP' || card.is_two_way)) {
+      if (c === card.id && s !== activeSlot && !isTwoWayCard(card)) {
         delete next[s]
       }
     }
@@ -249,7 +246,7 @@ export function MyTeamPage() {
                     const assignedId = lineup[slot.id]
                     const assigned = assignedId ? cardById.get(assignedId) : undefined
                     const isSelected = activeSlot === slot.id
-                    const isTWP = Boolean(assigned && (assigned.position === 'TWP' || assigned.is_two_way))
+                    const isTWP = Boolean(assigned && isTwoWayCard(assigned))
 
                     return (
                       <button

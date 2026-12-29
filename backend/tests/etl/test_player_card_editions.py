@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.models import (
+    CardCatalog,
     CardEdition,
     CardEditionSourceType,
     CardEditionType,
@@ -27,7 +28,10 @@ from app.models import (
     Team,
 )
 from app.models.card import CardRarity
-from app.services.card_editions import ensure_system_base_edition
+from app.services.card_editions import (
+    ensure_system_base_edition,
+    resolve_base_edition_for_cut,
+)
 from etl.services.base_eligibility_policy import BASE_ELIGIBILITY_POLICY_VERSION
 from etl.services.card_catalog import publish_card_catalog
 from etl.services.card_rating_profiles import generate_card_rating_profile
@@ -165,6 +169,49 @@ def test_edicion_base_legacy_no_recibe_backfill_de_eligibility(db):
 
     assert resolved.id == legacy.id
     assert resolved.eligibility_policy_version is None
+
+
+def _catalog_for(db, edition, *, cut, status="ACTIVE", version=1):
+    catalog = CardCatalog(
+        season=2026,
+        edition_type="BASE",
+        version=version,
+        status=status,
+        data_end_date=cut,
+        card_edition_id=edition.id,
+    )
+    db.add(catalog)
+    db.flush()
+    return catalog
+
+
+def test_otro_corte_resuelve_una_edicion_nueva_y_estable(db):
+    june, july = dt.date(2026, 6, 15), dt.date(2026, 7, 15)
+    first = resolve_base_edition_for_cut(db, season=2026, data_end_date=june)
+    assert first.version == "edition-1.0"
+    _catalog_for(db, first, cut=june)
+
+    second = resolve_base_edition_for_cut(db, season=2026, data_end_date=july)
+    assert second.id != first.id
+    assert second.version == "edition-2026-07-15"
+    assert second.eligibility_policy_version == BASE_ELIGIBILITY_POLICY_VERSION
+    _catalog_for(db, second, cut=july, status="VALIDATING", version=2)
+
+    for cut, edition in ((june, first), (july, second)):
+        again = resolve_base_edition_for_cut(db, season=2026, data_end_date=cut)
+        assert again.id == edition.id
+
+
+def test_catalogo_fallido_se_reconstruye_en_su_misma_edicion(db):
+    first = resolve_base_edition_for_cut(
+        db, season=2026, data_end_date=dt.date(2026, 6, 15)
+    )
+    _catalog_for(db, first, cut=dt.date(2026, 6, 15), status="FAILED")
+
+    retry = resolve_base_edition_for_cut(
+        db, season=2026, data_end_date=dt.date(2026, 7, 15)
+    )
+    assert retry.id == first.id
 
 
 def test_rerun_del_publicador_no_duplica_carta(db):

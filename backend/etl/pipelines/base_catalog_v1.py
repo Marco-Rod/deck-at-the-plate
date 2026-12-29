@@ -20,7 +20,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import PlayerRatings
-from app.services.card_editions import ensure_system_base_edition
+from app.services.card_editions import resolve_base_edition_for_cut
 from etl.config.ratings_2 import RATING_MODEL_VERSION
 from etl.pipelines.metadata import MetadataPipeline
 from etl.pipelines.statcast import StatcastRawPipeline
@@ -85,7 +85,8 @@ class BaseCatalogV1Pipeline:
 
         La operación es re-ejecutable: metadata y perfiles usan sus propias
         claves idempotentes, y el lifecycle devuelve no-op para una edición ya
-        materializada. Una excepción de una etapa detiene el flujo; no intenta
+        materializada. Otra fecha de corte produce una edición y un candidato
+        nuevos, sin tocar el catálogo ACTIVE. Una excepción de una etapa detiene el flujo; no intenta
         ocultar ni continuar con datos incompletos.
         """
         if as_of_date.year != season:
@@ -148,7 +149,9 @@ class BaseCatalogV1Pipeline:
             )
             for role in ("BATTER", "PITCHER")
         }
-        edition = ensure_system_base_edition(self._db, season=season)
+        edition = resolve_base_edition_for_cut(
+            self._db, season=season, data_end_date=as_of_date
+        )
         profile_statuses = self._materialize_profiles(
             season=season,
             data_start_date=data_start_date,

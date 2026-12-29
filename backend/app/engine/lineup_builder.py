@@ -27,7 +27,9 @@ def _is_pitcher(card: object) -> bool:
 
 
 def _is_two_way(card: object) -> bool:
-    return card.position == "TWP" or bool(getattr(card, "is_two_way", False))
+    """El flag manda, como en ``PlayerCardModel.is_batter``: una carta ``TWP``
+    sin él no tiene atributos de bateo y no puede ocupar el DH."""
+    return bool(getattr(card, "is_two_way", False))
 
 
 def _best_card(cards: Collection, predicate) -> object | None:

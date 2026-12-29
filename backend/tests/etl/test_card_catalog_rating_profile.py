@@ -246,6 +246,23 @@ def _rarity_policy_edition(db, code="2026_BASE_RARITY"):
     return edition
 
 
+def _base_policy_edition(db, code):
+    edition = CardEdition(
+        code=code,
+        name="Base TWP",
+        edition_type=CardEditionType.BASE,
+        season=2026,
+        version="edition-1.0",
+        source_type=CardEditionSourceType.SYSTEM,
+        rating_policy_version=BASE_RATING_POLICY_VERSION,
+        eligibility_policy_version=BASE_ELIGIBILITY_POLICY_VERSION,
+        metadata_payload={},
+    )
+    db.add(edition)
+    db.flush()
+    return edition
+
+
 def _pitcher_ratings(db, player):
     ratings = PlayerRatings(
         player_id=player.id,
@@ -351,6 +368,74 @@ def test_two_way_gana_perfil_del_rol_primario_bateador(db):
     assert cards[0].power == 68
     assert cards[0].velocity == 0
     assert cards[0].generation_profile_id != pitcher_profile.id
+
+
+def _publish_twp(db, *, ineligible_role=None, roster_position="Y"):
+    """Publica un TWP con ambos perfiles y eligibility materializada."""
+    edition = _base_policy_edition(db, "2026_BASE_TWP")
+    _, player, player_season, edition = _publication_context(
+        db, edition=edition, primary_position="TWP"
+    )
+    db.query(SourceTeamRosterMember).update({"position": roster_position})
+    batter = _batter_ratings(db, player)
+    _generation_profile(db, player_season, batter)
+    pitcher = _pitcher_ratings(db, player)
+    pitcher_profile = _pitcher_profile(db, player_season, pitcher)
+    for ratings in (batter, pitcher):
+        result = generate_card_rating_profile(
+            db, source_player_ratings_id=ratings.id, card_edition_id=edition.id
+        )
+        rating_profile = db.get(CardRatingProfile, result.card_rating_profile_id)
+        rating_profile.metadata_payload = {
+            **rating_profile.metadata_payload,
+            "eligibility": {
+                "policy_version": BASE_ELIGIBILITY_POLICY_VERSION,
+                "status": INELIGIBLE if ratings.role == ineligible_role else PROVISIONAL,
+                "reasons": [],
+            },
+        }
+    db.commit()
+    result = publish_card_catalog(
+        db,
+        season=2026,
+        card_edition_id=edition.id,
+        rating_model_version="ratings-2.0",
+        data_end_date=END,
+    )
+    return result, db.query(PlayerCardModel).all(), pitcher_profile
+
+
+@pytest.mark.parametrize("roster_position", ["Y", "10", "1"])
+def test_twp_publica_una_carta_con_pitcheo_y_bateo(db, roster_position):
+    result, cards, pitcher_profile = _publish_twp(db, roster_position=roster_position)
+
+    assert result.status == "ACTIVE"
+    assert len(cards) == 1
+    card = cards[0]
+    assert (card.position, card.is_two_way) == ("TWP", True)
+    assert card.is_batter and card.is_pitcher
+    assert (card.contact, card.power, card.vision, card.clutch) == (56, 68, 66, 70)
+    assert (card.velocity, card.control, card.movement, card.stuff) == (78, 72, 70, 74)
+    assert card.generation_profile_id == pitcher_profile.id
+
+
+@pytest.mark.parametrize("roster_position", ["Y", "10", "1"])
+@pytest.mark.parametrize("ineligible_role", ["PITCHER", "BATTER"])
+def test_twp_con_un_solo_rol_elegible_publica_ese_rol(
+    db, ineligible_role, roster_position
+):
+    result, cards, _ = _publish_twp(
+        db, ineligible_role=ineligible_role, roster_position=roster_position
+    )
+
+    assert result.status == "ACTIVE"
+    assert result.skipped_ineligible == 0
+    card = cards[0]
+    assert card.is_two_way is False
+    assert card.is_batter is (ineligible_role == "PITCHER")
+    assert card.is_pitcher is (ineligible_role == "BATTER")
+    assert (card.power > 0) is card.is_batter
+    assert (card.velocity > 0) is card.is_pitcher
 
 
 def test_normales_no_afectados_por_dedupe_two_way(db):

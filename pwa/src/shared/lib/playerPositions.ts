@@ -11,6 +11,11 @@ export function isPitcherCard(card: Pick<PlayerCard, 'position' | 'is_two_way'>)
   return card.is_two_way || isPitcherPosition(card.position)
 }
 
+/** Puede batear y lanzar. Una carta TWP sin el flag no tiene atributos de bateo. */
+export function isTwoWayCard(card: Pick<PlayerCard, 'is_two_way'>): boolean {
+  return Boolean(card.is_two_way)
+}
+
 /** Etiqueta legible de franquicia; nunca exponer el UUID interno como texto principal. */
 export function cardFranchiseLabel(card: Pick<PlayerCard, 'team_abbreviation' | 'team_name' | 'team_id'>): string {
   return card.team_abbreviation ?? card.team_name ?? '—'
