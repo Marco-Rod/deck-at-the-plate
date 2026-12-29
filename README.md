@@ -79,7 +79,7 @@ docker compose exec backend python -m etl.cli import-career-matchups
 ```
 
 Permite que cada duelo considere cómo le ha ido a ese bateador contra ese
-pitcher en su carrera. Tarda unos 20 minutos. Sin este paso el juego funciona y usa las demás
+pitcher en su carrera. Tarda unos 15 minutos. Sin este paso el juego funciona y usa las demás
 estadísticas.
 
 ### 6. Jugar
