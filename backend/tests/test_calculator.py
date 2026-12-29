@@ -2,7 +2,7 @@
 Tests de caracterización y de política de producción de app.engine.calculator
 =================================================================================
 Documentan y CONGELAN la política de producción promovida en 002E-4:
-    TAKE base 0.30 · floor 0.20 · ceiling 0.85 · foul/contact 0.45
+    TAKE base 0.30 · floor 0.20 · ceiling 0.85 · foul/contact 0.535 (MLB 2026)
 Además verifican que los knobs LAB (_resolve_play_outcome) resuelven None a
 producción y que pueden reproducir valores históricos (PROD 0.65/0.35/0.25,
 B3-C1 0.30/0.45/0.25) sin duplicar la fórmula.
@@ -13,6 +13,8 @@ explícitamente.
 
 import inspect
 import random
+
+import pytest
 
 from app.engine import calculator
 from app.engine.calculator import _resolve_play_outcome, calculate_play_outcome
@@ -41,7 +43,7 @@ def test_production_package_constants_frozen():
     assert calculator.TAKE_BASE_STRIKE_CHANCE == 0.30
     assert calculator.TAKE_STRIKE_CHANCE_FLOOR == 0.20
     assert calculator.TAKE_STRIKE_CHANCE_CEILING == 0.85
-    assert calculator.FOUL_ON_CONTACT_CHANCE == 0.45
+    assert calculator.FOUL_ON_CONTACT_CHANCE == 0.535
 
 
 def test_take_default_base_is_030():
@@ -133,7 +135,7 @@ def test_take_missed_zone_is_ball(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_whiff_produces_strike_swinging(monkeypatch):
-    # whiff_base 32.0 con atributos neutros; uniform 0.0 siempre abanica
+    # whiff_base 19.0 con atributos neutros; uniform 0.0 siempre abanica
     monkeypatch.setattr(random, "uniform", _uniform_sequence([0.0]))
     event, _ = calculate_play_outcome(
         DEFAULT_PITCHER,
@@ -145,7 +147,7 @@ def test_whiff_produces_strike_swinging(monkeypatch):
 
 
 def test_foul_when_contact_but_not_matching(monkeypatch):
-    # uniform 90 (>whiff) → contacto; draw random 0.40 (<0.45) → FOUL.
+    # uniform 90 (>whiff) → contacto; draw random 0.40 (<0.535) → FOUL.
     monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0]))
     monkeypatch.setattr(random, "random", lambda: 0.40)
     event, _ = calculate_play_outcome(
@@ -158,8 +160,8 @@ def test_foul_when_contact_but_not_matching(monkeypatch):
 
 
 def test_power_swing_increases_whiff(monkeypatch):
-    # BASE 32.0 es NORMAL; con POWER sube a 40.0 → uniform 35 queda "abanicado"
-    monkeypatch.setattr(random, "uniform", _uniform_sequence([35.0]))
+    # BASE 19.0 es NORMAL; con POWER sube a 29.0 → uniform 25 queda "abanicado"
+    monkeypatch.setattr(random, "uniform", _uniform_sequence([25.0]))
     event, _ = calculate_play_outcome(
         DEFAULT_PITCHER,
         DEFAULT_BATTER,
@@ -174,11 +176,11 @@ def test_power_swing_increases_whiff(monkeypatch):
 # ---------------------------------------------------------------------------
 
 BABIP_CASES = [
-    (70, [80.0, 70.0], "HIT_1B"),   # power 70 en 63–85
-    (70, [90.0, 88.0], "HIT_2B"),   # 88 en 85–93
-    (70, [90.0, 94.0], "HIT_3B"),   # 94 en 93–96
-    (70, [80.0, 40.0], "OUT_GROUND"),  # 40 en 25–63
-    (70, [80.0, 10.0], "OUT_FLY"),   # 10 <= 25
+    (70, [80.0, 70.0], "HIT_1B"),   # power 70 en 69–90
+    (70, [90.0, 92.0], "HIT_2B"),   # 92 en 90–96
+    (70, [90.0, 96.2], "HIT_3B"),   # 96.2 en 96–96.5
+    (70, [80.0, 40.0], "OUT_GROUND"),  # 40 en 36–69
+    (70, [80.0, 30.0], "OUT_FLY"),   # 30 <= 36
 ]
 
 
@@ -196,7 +198,7 @@ def test_babip_thresholds(monkeypatch):
 
 
 def test_home_run_threshold(monkeypatch):
-    # power_score = (99-70)*0.4 + 85 = 96.6 > 96
+    # power_score = (99-70)*0.4 + 85 = 96.6 > 96.5
     monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0, 85.0]))
     monkeypatch.setattr(random, "random", _no_foul)
     event, _ = calculate_play_outcome(
@@ -209,8 +211,8 @@ def test_home_run_threshold(monkeypatch):
 
 
 def test_matched_zone_and_pitch_gives_bonus(monkeypatch):
-    # power_score = 0 + 72 + 15 (bono) = 87 → HIT_2B
-    monkeypatch.setattr(random, "uniform", _uniform_sequence([80.0, 72.0]))
+    # power_score = 0 + 76 + 15 (bono) = 91 → HIT_2B
+    monkeypatch.setattr(random, "uniform", _uniform_sequence([80.0, 76.0]))
     monkeypatch.setattr(random, "random", _no_foul)
     event, _ = calculate_play_outcome(
         DEFAULT_PITCHER,
@@ -248,10 +250,10 @@ def _hit_with(poder, draw, monkeypatch, **kwargs):
 
 
 def test_poder_promedio_no_da_bono(monkeypatch):
-    # 70 es el centro de los ratings: el umbral de jonrón queda en el draw 96.
-    assert _hit_with(70, 95.9, monkeypatch) == "HIT_3B"
-    assert _hit_with(70, 96.1, monkeypatch) == "HOME_RUN"
-    assert _hit_with(50, 96.1, monkeypatch) == "HIT_2B"
+    # 70 es el centro de los ratings: el umbral de jonrón queda en el draw 96.5.
+    assert _hit_with(70, 96.4, monkeypatch) == "HIT_3B"
+    assert _hit_with(70, 96.6, monkeypatch) == "HOME_RUN"
+    assert _hit_with(50, 96.6, monkeypatch) == "HIT_1B"
 
 
 def _matchup(whiff=0.0, power=0.0):
@@ -260,15 +262,15 @@ def _matchup(whiff=0.0, power=0.0):
 
 
 def test_ajuste_del_duelo_mueve_la_calidad_del_batazo(monkeypatch):
-    assert _hit_with(70, 95.0, monkeypatch) == "HIT_3B"
-    assert _hit_with(70, 95.0, monkeypatch, matchup_modifiers=_matchup(power=2)) == "HOME_RUN"
-    assert _hit_with(70, 95.0, monkeypatch, matchup_modifiers=_matchup(power=-3)) == "HIT_2B"
+    assert _hit_with(70, 96.2, monkeypatch) == "HIT_3B"
+    assert _hit_with(70, 96.2, monkeypatch, matchup_modifiers=_matchup(power=2)) == "HOME_RUN"
+    assert _hit_with(70, 96.2, monkeypatch, matchup_modifiers=_matchup(power=-3)) == "HIT_2B"
 
 
 def test_ajuste_del_duelo_mueve_el_abanicado(monkeypatch):
-    # Umbral base 32.0 con todo en 50: un draw de 33 sólo abanica con ajuste.
+    # Umbral base 19.0 con todo en 50: un draw de 20 sólo abanica con ajuste.
     for whiff, expected in ((0.0, "FOUL"), (2.0, "STRIKE_SWINGING")):
-        monkeypatch.setattr(random, "uniform", _uniform_sequence([33.0]))
+        monkeypatch.setattr(random, "uniform", _uniform_sequence([20.0]))
         monkeypatch.setattr(random, "random", lambda: 0.0)
         event, _ = calculate_play_outcome(
             DEFAULT_PITCHER, DEFAULT_BATTER,
@@ -347,7 +349,7 @@ def test_take_floor_override_changes_take():
 
 
 def test_foul_chance_override_changes_contact(monkeypatch):
-    # Contacto sin acertar zona ni picheo, draw random 0.40: producción (0.45)
+    # Contacto sin acertar zona ni picheo, draw random 0.40: producción (0.535)
     # canta FOUL; el LAB con foul_chance=0.35 (PROD histórico) deja contacto
     # limpio → HIT_1B.
     monkeypatch.setattr(random, "uniform", _uniform_sequence([90.0]))
@@ -369,3 +371,28 @@ def test_foul_chance_override_changes_contact(monkeypatch):
     )
     assert event_prod == "FOUL"
     assert event_lab == "HIT_1B"
+
+
+# ---------------------------------------------------------------------------
+# Strike cantado según la cuenta
+# ---------------------------------------------------------------------------
+
+def _take_strike_prob(base, control=70, vision=70):
+    return calculator.calculate_play_outcome_with_trace(
+        {"velocidad": 70, "control": control, "movimiento": 70},
+        {"contacto": 70, "poder": 70, "vision": vision},
+        {"pitch_type": "4-SEAM", "zone": 5},
+        {"swing_type": "TAKE", "guessed_zone": None, "guessed_pitch": None},
+        called_strike_base=base,
+    ).trace["distribution"]["STRIKE_LOOKING"]
+
+
+def test_cartas_neutras_reciben_el_strike_cantado_de_la_cuenta():
+    assert _take_strike_prob(0.432) == pytest.approx(0.432)
+    # El piso histórico de 0.20 no puede tapar una cuenta de 0-2.
+    assert _take_strike_prob(0.077) == pytest.approx(0.077)
+
+
+def test_control_y_vision_siguen_moviendo_el_strike_cantado():
+    assert _take_strike_prob(0.30, control=90) > _take_strike_prob(0.30)
+    assert _take_strike_prob(0.30, vision=90) < _take_strike_prob(0.30)

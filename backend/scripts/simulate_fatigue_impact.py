@@ -38,6 +38,14 @@ from app.core.enums import Event, PitchType, SwingType
 from app.engine.calculator import (
     POWER_BASELINE,
     POWER_WEIGHT,
+    DOUBLE_ABOVE,
+    GROUND_OUT_ABOVE,
+    HOME_RUN_ABOVE,
+    POWER_SWING_MULTIPLIER,
+    POWER_SWING_WHIFF,
+    SINGLE_ABOVE,
+    TRIPLE_ABOVE,
+    WHIFF_BASE,
     _resolve_play_outcome,
     _contact_foul_probability,
     calculate_play_outcome,
@@ -446,14 +454,14 @@ def _resolve_play_outcome_stuff(
         )
 
     # --- FASE 2/3: réplica de _calculate_contact_outcome + modulador Stuff ---
-    whiff_base = 24.5 + (vel * 0.25 + mov * 0.25) - (con * 0.35) + whiff_add
+    whiff_base = WHIFF_BASE + (vel * 0.25 + mov * 0.25) - (con * 0.35) + whiff_add
     if zone_matched:
         whiff_base -= 10.0
     if pitch_matched:
         whiff_base -= 8.0
     if swing_type == SwingType.POWER:
-        whiff_base += 8.0
-        pwr *= 1.20
+        whiff_base += POWER_SWING_WHIFF
+        pwr *= POWER_SWING_MULTIPLIER
 
     whiff_chance = max(5.0, min(65.0, whiff_base))
 
@@ -471,15 +479,15 @@ def _resolve_play_outcome_stuff(
     if power_log is not None:
         power_log.append(power_score)
 
-    if power_score > 96.0:
+    if power_score > HOME_RUN_ABOVE:
         return Event.HOME_RUN, "¡HOME RUN!"
-    elif power_score > 93.0:
+    elif power_score > TRIPLE_ABOVE:
         return Event.HIT_3B, "Triple."
-    elif power_score > 85.0:
+    elif power_score > DOUBLE_ABOVE:
         return Event.HIT_2B, "Doble base."
-    elif power_score > 63.0:
+    elif power_score > SINGLE_ABOVE:
         return Event.HIT_1B, "Hit sencillo."
-    elif power_score > 25.0:
+    elif power_score > GROUND_OUT_ABOVE:
         return Event.OUT_GROUND, "Roletazo al cuadro para out."
     else:
         return Event.OUT_FLY, "Elevado de rutina."

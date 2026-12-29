@@ -5,6 +5,7 @@ from typing import Any, Dict
 from app.core.enums import Difficulty, PitchType, SwingType, PlayerRole
 from app.core.engine_types import PitchSelection, SwingSelection
 from app.engine.game_rules import MIN_PITCHES_TO_CHANGE
+from app.engine.plate_discipline import swing_rate
 from app.engine.turn_guard import expected_actor
 
 logger = logging.getLogger(__name__)
@@ -29,19 +30,35 @@ def get_cpu_pitch_action(difficulty: str = "MEDIUM") -> PitchSelection:
     }
 
 
-def get_cpu_swing_action(difficulty: str = "MEDIUM") -> SwingSelection:
-    """Genera la decisión de swing y adivinanza de la CPU."""
+# Cuánto más tira la CPU fácil que un bateador de MLB: persigue de más.
+_EASY_EXTRA_SWING = 0.15
+
+
+def get_cpu_swing_action(
+    difficulty: str = "MEDIUM", balls: int = 0, strikes: int = 0
+) -> SwingSelection:
+    """Genera la decisión de swing y adivinanza de la CPU.
+
+    Decide si tira con la frecuencia de MLB en esa cuenta; por eso recibe
+    boletos. La dificultad cambia qué tanto adivina y qué tanto persigue.
+    """
+    swing_chance = swing_rate(balls, strikes)
     if difficulty == Difficulty.HARD:
         swing_types = [SwingType.NORMAL, SwingType.POWER]
         guess_zone_prob = 0.6
         guess_pitch_prob = 0.5
     else:
-        swing_types = [SwingType.NORMAL, SwingType.NORMAL, SwingType.POWER, SwingType.TAKE]
+        swing_types = [SwingType.NORMAL, SwingType.NORMAL, SwingType.POWER]
         guess_zone_prob = 0.3
         guess_pitch_prob = 0.2
+        if difficulty == Difficulty.EASY:
+            swing_chance += _EASY_EXTRA_SWING
 
+    swing_type = (
+        random.choice(swing_types) if random.random() < swing_chance else SwingType.TAKE
+    )
     return {
-        "swing_type": random.choice(swing_types),
+        "swing_type": swing_type,
         "guessed_zone": random.randint(1, 9) if random.random() < guess_zone_prob else None,
         "guessed_pitch": random.choice(_PITCH_TYPES) if random.random() < guess_pitch_prob else None,
     }

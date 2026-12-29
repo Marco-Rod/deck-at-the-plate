@@ -33,6 +33,50 @@ GROUNDER_SECOND_ADVANCE_CHANCE = 0.70   # 2B pasa a 3B libre (490)
 # corredor de primera en segunda, y no el bateador. Medido aparte, en 1,200
 # partidos de MLB 2025; no cuenta los outs en tercera ni en home.
 FORCE_OUT_AT_SECOND_CHANCE = 0.56       # (1,748)
+# Doble play en un roletazo de out con corredor en 1B y menos de dos outs,
+# medido en 900 partidos de MLB 2026.
+DOUBLE_PLAY_CHANCE = 0.46               # sólo 1B ocupada (1,673)
+DOUBLE_PLAY_MORE_RUNNERS_CHANCE = 0.41  # con más corredores (994)
+
+# --- Bases extra en hits, según los outs antes de la jugada (0, 1, 2) ---
+# Medido en 700 partidos de MLB 2026. Con dos outs el corredor sale con el batazo.
+SINGLE_SECOND_SCORES_CHANCE = (0.39, 0.56, 0.80)   # 2B anota en sencillo (1,460)
+SINGLE_FIRST_TO_THIRD_CHANCE = (0.24, 0.25, 0.36)  # 1B llega a 3B libre (2,778)
+DOUBLE_FIRST_SCORES_CHANCE = (0.16, 0.36, 0.53)    # 1B anota en doble (696)
+
+
+def _takes_extra_base(chance_by_outs: Tuple[float, float, float], outs_before: int) -> bool:
+    return random.random() < chance_by_outs[min(outs_before, 2)]
+
+
+def _advance_on_single(r1, r2, r3, batter, outs_before: int) -> Tuple[Runners, int]:
+    """Sencillo: 3B anota; 2B puede anotar y 1B puede llegar a tercera si queda libre."""
+    runs = 1 if r3 else 0
+    r3 = None
+    if r2:
+        if _takes_extra_base(SINGLE_SECOND_SCORES_CHANCE, outs_before):
+            runs += 1
+        else:
+            r3 = r2
+        r2 = None
+    if r1:
+        if not r3 and _takes_extra_base(SINGLE_FIRST_TO_THIRD_CHANCE, outs_before):
+            r3 = r1
+        else:
+            r2 = r1
+    return {"1b": batter, "2b": r2, "3b": r3}, runs
+
+
+def _advance_on_double(r1, r2, r3, batter, outs_before: int) -> Tuple[Runners, int]:
+    """Doble: 2B y 3B anotan; el corredor de primera puede anotar o queda en tercera."""
+    runs = (1 if r3 else 0) + (1 if r2 else 0)
+    r3 = None
+    if r1:
+        if _takes_extra_base(DOUBLE_FIRST_SCORES_CHANCE, outs_before):
+            runs += 1
+        else:
+            r3 = r1
+    return {"1b": None, "2b": batter, "3b": r3}, runs
 
 
 def _advance_on_grounder(r1, r2, r3) -> Tuple[Runners, int]:
@@ -92,7 +136,7 @@ def advance_runners(
     Calcula el nuevo estado de las bases y el número de carreras anotadas.
     
     runners: {"1b": id_or_None, "2b": id_or_None, "3b": id_or_None}
-    outs_before: outs que había ANTES de la jugada. Con dos outs no puede haber
+    outs_before: outs que había ANTES de la jugada (0 a 2). Con dos outs no puede haber
         doble play: el primer out ya termina la media entrada.
     sacrifice_bunt: el OUT_GROUND viene de un toque exitoso. El bateador es out
         y cada corredor avanza una base; el de tercera anota.
@@ -130,19 +174,11 @@ def advance_runners(
 
     # --- HIT SENCILLO (HIT_1B) ---
     elif event == Event.HIT_1B:
-        if r3: 
-            runs += 1
-        if r2: 
-            new_runners["3b"] = r2  # Avanza a 3B en lugar de anotar directo
-        if r1: 
-            new_runners["2b"] = r1
-        new_runners["1b"] = current_batter_id
+        new_runners, runs = _advance_on_single(r1, r2, r3, current_batter_id, outs_before)
+
     # --- HIT DOBLE (HIT_2B) ---
     elif event == Event.HIT_2B:
-        if r3: runs += 1
-        if r2: runs += 1
-        if r1: new_runners["3b"] = r1
-        new_runners["2b"] = current_batter_id
+        new_runners, runs = _advance_on_double(r1, r2, r3, current_batter_id, outs_before)
 
     # --- HIT TRIPLE (HIT_3B) ---
     elif event == Event.HIT_3B:
@@ -172,17 +208,8 @@ def advance_runners(
         # con menos de dos outs.
         if event == Event.OUT_GROUND and r1 is not None and outs_before < 2:
             # Hay corredor en primera → intentar doble play
-            # ⭐ ESPECIAL: Si hay bases llenas, el doble play es automático (100%)
-            if r1 is not None and r2 is not None and r3 is not None:
-                dp_chance = 1.0  # Bases llenas = doble play garantizado
-                logger.debug("Bases llenas: doble play automatico (100% chance)")
-            else:
-                # Probabilidad base: ~75% en MLB para ground balls con runner en 1B
-                dp_chance = 0.75
-                # Ajustar por si también hay corredor en 2B (más difícil el doble play)
-                if r2 is not None:
-                    dp_chance = 0.65  # 65% con corredor en ambas
-            
+            dp_chance = DOUBLE_PLAY_MORE_RUNNERS_CHANCE if (r2 or r3) else DOUBLE_PLAY_CHANCE
+
             if random.random() < dp_chance:
                 # ✅ DOBLE PLAY: corredor en 1B out en 2B, bateador out en 1B
                 # Regla de doble play:

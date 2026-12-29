@@ -25,7 +25,7 @@ from typing import Callable, Literal
 
 from app.core.card_ratings import pitching_overall
 from app.core.engine_types import MatchupModifiers
-from app.core.enums import SwingType
+from app.core.enums import PitchType, SwingType
 from app.engine.attribute_mapper import (
     map_card_to_batter_attrs,
     map_card_to_pitcher_attrs,
@@ -48,6 +48,11 @@ from app.engine.fatigue_manager import (
     get_workload,
 )
 from app.engine.matchup import build_matchup_modifiers
+from app.engine.plate_discipline import (
+    called_strike_base,
+    get_take_read,
+    record_take_read,
+)
 from app.engine.state_manager import process_at_bat_transition
 from app.engine.stuff_policy import STUFF_BASELINE
 from app.engine.tactic_resolver import (
@@ -512,6 +517,9 @@ async def resolve_swing(
         matchup_modifiers = _matchup_for_cards(db, batter_card, pitcher_card)
 
         # --- 5. Calcular resultado (con trace, misma resolución bit-exacta) ---
+        # La cuenta decide qué tan probable es el strike cantado, igual que en
+        # MLB, y el pitcher ataca más a un equipo que deja pasar de más.
+        batting_side = "away" if game.is_top_inning else "home"
         traced_play = calculate_play_outcome_with_trace(
             pitcher_attrs=pitcher_attrs,
             batter_attrs=batter_attrs,
@@ -523,7 +531,15 @@ async def resolve_swing(
             },
             tactics_modifiers=tactics_modifiers,
             matchup_modifiers=matchup_modifiers,
+            called_strike_base=called_strike_base(
+                balls_before, strikes_before, get_take_read(state, batting_side)
+            ),
         )
+        if selected_pitch_type != PitchType.IBB:
+            record_take_read(
+                state, batting_side, balls_before, strikes_before,
+                took=swing_type == SwingType.TAKE,
+            )
         raw_event, description = traced_play.result
         trace = traced_play.trace
 
@@ -783,7 +799,7 @@ async def trigger_cpu_response(
 
     # Caso A: la CPU debe batear (hay un picheo humano pendiente)
     if cpu_batter_turn and state.get("current_pitch"):
-        cpu_swing = get_cpu_swing_action(difficulty)
+        cpu_swing = get_cpu_swing_action(difficulty, game.balls, game.strikes)
         await resolve_swing(
             game=game,
             state=state,

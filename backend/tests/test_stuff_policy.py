@@ -93,8 +93,8 @@ def _pitcher(stuff=None, velocidad=50, control=50, movimiento=50):
 
 
 BATTER = {"contacto": 50, "poder": 70, "vision": 70}
-# whiff_base = 24.5 + (50*.25 + 50*.25) - 50*.35 = 32.0
-WHIFF_CHANCE = 32.0
+# whiff_base = 11.5 + (50*.25 + 50*.25) - 50*.35 = 19.0
+WHIFF_CHANCE = 19.0
 
 
 def _batted_ball(stuff, uniform_draw, swing="NORMAL"):
@@ -105,12 +105,12 @@ def _batted_ball(stuff, uniform_draw, swing="NORMAL"):
     función cerrada y conocida del draw y del Stuff.
 
     Orden de draws en _calculate_contact_outcome, que es el que se replica:
-        1. random.uniform(0, 100) → ¿whiff?      (debe ser >= 32.0)
+        1. random.uniform(0, 100) → ¿whiff?      (debe ser >= 19.0)
         2. random.random()        → ¿foul?       (0.99 → contacto limpio)
         3. random.uniform(0, 100) → power_score
     """
     original_uniform, original_random = random.uniform, random.random
-    # 99.0 no es < 32.0 ⇒ nunca whiff, con cualquier Stuff.
+    # 99.0 no es < 19.0 ⇒ nunca whiff, con cualquier Stuff.
     random.uniform = _uniform_sequence([99.0, uniform_draw])
     random.random = _no_foul
     try:
@@ -310,14 +310,14 @@ class TestAnclasSupresion:
         assert _batted_ball(70, 98.0).event == "HOME_RUN"
 
     def test_t5_stuff_95_baja_el_bip_de_hr_a_2b(self):
-        # Mismo draw: 98.0 - 7.5 = 90.5 → cae por debajo de 93 (3B) y por encima
-        # de 85 ⇒ HIT_2B. Exactamente los 7.5 del contrato.
+        # Mismo draw: 98.0 - 7.5 = 90.5 → cae por debajo de 96 (3B) y por encima
+        # de 90 ⇒ HIT_2B. Exactamente los 7.5 del contrato.
         assert _batted_ball(95, 98.0).event == "HIT_2B"
 
     def test_t6_stuff_45_sube_el_bip_de_3b_a_hr(self):
-        # Mismo draw: 94.0 + 7.5 = 101.5 → HOME_RUN.
-        assert _batted_ball(70, 94.0).event == "HIT_3B"
-        assert _batted_ball(45, 94.0).event == "HOME_RUN"
+        # Mismo draw: 96.2 + 7.5 = 103.7 → HOME_RUN.
+        assert _batted_ball(70, 96.2).event == "HIT_3B"
+        assert _batted_ball(45, 96.2).event == "HOME_RUN"
 
     def test_t5_t6_orden_de_supresion(self):
         # Stuff 45 < 70 < 95 ⇒ power_score final 45 > 70 > 95 para el mismo draw.
@@ -333,7 +333,7 @@ class TestT7Isolation:
     def test_t7_stuff_no_toca_el_whiff(self):
         # Draw de whiff por debajo del umbral ⇒ las TRES Stuff deben caer en la
         # misma rama. Si alguien metiera stuff en whiff_base, el 0.0 dejaría de
-        # ser < 32.0 sólo para un extremo y este test se rompería.
+        # ser < 19.0 sólo para un extremo y este test se rompería.
         for stuff in (45, 70, 95):
             event, _ = _forced_whiff(stuff)
             assert event == "STRIKE_SWINGING"
@@ -381,7 +381,7 @@ class TestT7Isolation:
 def _forced_whiff(stuff, zone_matched=False):
     """Fuerza la rama de whiff con un draw 0.0 y devuelve (event, description).
 
-    0.0 < 32.0 siempre ⇒ whiff garantizado, antes de que Stuff pueda tocar nada.
+    0.0 < 19.0 siempre ⇒ whiff garantizado, antes de que Stuff pueda tocar nada.
     """
     original_uniform = random.uniform
     random.uniform = lambda a, b: 0.0

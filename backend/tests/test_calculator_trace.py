@@ -113,14 +113,14 @@ def test_bip_class_distribution_particiona_la_uniforme():
     dist = calculator._bip_class_distribution(0.0, 100.0)
     assert abs(sum(dist.values()) - 1.0) < 1e-12
     # Anchos exactos de la partición de [0, 100] con los umbrales del motor.
-    assert dist[Event.HOME_RUN.value] == 4 / 100
-    assert dist[Event.HIT_3B.value] == 3 / 100
-    assert dist[Event.HIT_2B.value] == 8 / 100
-    assert dist[Event.HIT_1B.value] == 22 / 100
-    assert dist[Event.OUT_GROUND.value] == 38 / 100
-    assert dist[Event.OUT_FLY.value] == 25 / 100
+    assert dist[Event.HOME_RUN.value] == 3.5 / 100
+    assert dist[Event.HIT_3B.value] == 0.5 / 100
+    assert dist[Event.HIT_2B.value] == 6 / 100
+    assert dist[Event.HIT_1B.value] == 21 / 100
+    assert dist[Event.OUT_GROUND.value] == 33 / 100
+    assert dist[Event.OUT_FLY.value] == 36 / 100
 
-    # Desplazamiento del rango completo por encima de 96 → sólo HOME_RUN.
+    # Desplazamiento del rango completo por encima de 96.5 → sólo HOME_RUN.
     high = calculator._bip_class_distribution(120.0, 220.0)
     assert high[Event.HOME_RUN.value] == 1.0
     assert abs(sum(high.values()) - 1.0) < 1e-12

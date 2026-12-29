@@ -17,6 +17,7 @@ from types import SimpleNamespace
 
 from app.core.engine_types import PlayResult, TracedPlay
 from app.engine import game_actions
+from app.engine.plate_discipline import CALLED_STRIKE_BY_COUNT
 
 
 class RepertoirePitcher:
@@ -60,9 +61,11 @@ def _capture_resolve_swing(monkeypatch, pitch_counts):
         swing_selected,
         tactics_modifiers=None,
         matchup_modifiers=None,
+        called_strike_base=None,
     ):
         captured["pitcher_attrs"] = pitcher_attrs
         captured["pitch_selected"] = pitch_selected
+        captured["called_strike_base"] = called_strike_base
         return TracedPlay(result=PlayResult("HIT_1B", "Hit"), trace={})
 
     monkeypatch.setattr(
@@ -120,6 +123,7 @@ def _capture_resolve_swing(monkeypatch, pitch_counts):
             game_id="game-1",
         )
     )
+    captured["take_read"] = state["take_read"]
     return captured, fresh_ff, pitcher
 
 
@@ -161,3 +165,9 @@ def test_resolve_swing_sin_fatiga_conserva_atributos_del_repertorio(monkeypatch)
     assert selected["velocity"] == fresh_ff["velocity"]
     assert selected["control"] == fresh_ff["control"]
     assert selected["movement"] == fresh_ff["movement"]
+
+
+def test_resolve_swing_entrega_la_cuenta_y_anota_la_decision(monkeypatch):
+    captured, _, _ = _capture_resolve_swing(monkeypatch, pitch_counts={"P1": 0})
+    assert captured["called_strike_base"] == CALLED_STRIKE_BY_COUNT[0, 0]
+    assert captured["take_read"]["away"] == {"pitches": 1, "extra_takes": {"0-0": -0.678}}
