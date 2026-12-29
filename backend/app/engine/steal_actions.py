@@ -8,7 +8,7 @@ juego). Es lógica PURA: sin FastAPI, sin sesión de BD ni broadcasts.
 """
 from typing import TYPE_CHECKING, Any, Dict, Tuple
 
-from app.engine.tactical_actions import resolve_steal
+from app.engine.tactical_actions import resolve_steal, steal_rejection
 from app.engine.state_manager import end_half_inning
 from app.engine.game_over_manager import check_game_over
 
@@ -27,10 +27,17 @@ def steal_attempt(
     """
     Ejecuta el intento de robo y muta ``game``/``state`` con sus consecuencias.
 
+    Un intento imposible (sin corredor, base ocupada o inválida) devuelve
+    ``(False, motivo)`` sin tocar ``game`` ni ``state``.
+
     Returns:
         (success, description)
     """
     runners = state.get("runners", dict(_DEFAULT_RUNNERS))
+    rejection = steal_rejection(runners, target_base)
+    if rejection:
+        return False, rejection
+
     success, description = resolve_steal(pitcher_attrs, runners, target_base)
 
     from_base = "1b" if target_base == "2b" else "2b"

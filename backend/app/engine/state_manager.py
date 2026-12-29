@@ -105,10 +105,16 @@ def end_half_inning(game: "GameSession", state: Dict[str, Any]) -> None:
         logger.debug("Cambio de entrada -> BAJA de Inning %s (AWAY pitcher al monticulo: %s)", game.current_inning, away_pitcher)
 
     # Ghost runner en extra innings (a partir de total_innings+1).
-    # El corredor es el último bateador que hizo out en la media entrada anterior.
+    # El corredor es del equipo que va a batear: quien precede en el orden al
+    # primer bateador de esta media entrada.
     total_innings = state.get("total_innings", 9)
     if game.current_inning >= total_innings + 1:
-        ghost_runner_id = state.get("last_out_batter", "GHOST_RUNNER")
+        side = "away" if game.is_top_inning else "home"
+        lineup = state.get(f"{side}_lineup") or []
+        leadoff_idx = state.get(f"{side}_batter_index", 0)
+        ghost_runner_id = (
+            lineup[(leadoff_idx - 1) % len(lineup)] if lineup else "GHOST_RUNNER"
+        )
         state["runners"] = {"1b": None, "2b": ghost_runner_id, "3b": None}
 
     # Repartir carta táctica adicional a ambos equipos al cambiar de entrada
@@ -162,7 +168,12 @@ def _evaluate_at_bat_close(game: "GameSession", event: str) -> Tuple[bool, str]:
 
 
 def _advance_runners_and_score(
-    game: "GameSession", final_event: str, state: Dict[str, Any]
+    game: "GameSession",
+    final_event: str,
+    state: Dict[str, Any],
+    *,
+    outs_before: int,
+    sacrifice_bunt: bool,
 ) -> str:
     """
     FASE 3: avanza corredores y anota carreras cuando el at-bat terminó con un
@@ -181,7 +192,13 @@ def _advance_runners_and_score(
             current_runners[base] = None
 
     active_batter = state.get("active_batter", "BATTER")
-    updated_runners, runs_scored, event_adjusted = advance_runners(current_runners, final_event, active_batter)
+    updated_runners, runs_scored, event_adjusted = advance_runners(
+        current_runners,
+        final_event,
+        active_batter,
+        outs_before=outs_before,
+        sacrifice_bunt=sacrifice_bunt,
+    )
 
     for base in (RunnerBase.FIRST, RunnerBase.SECOND, RunnerBase.THIRD):
         if base not in updated_runners:
@@ -221,9 +238,6 @@ def _rotate_batter(game: "GameSession", state: Dict[str, Any]) -> None:
     game.strikes = 0
     state["active_tactics"] = {"home": None, "away": None}
 
-    # Guardar el bateador que terminó el at-bat (necesario para ghost runner en extra innings)
-    state["last_out_batter"] = state.get("active_batter", "GHOST_RUNNER")
-
     # Rotar al siguiente bateador en el orden del equipo ofensivo
     if game.is_top_inning:
         curr_idx = state.get("away_batter_index", 0)
@@ -248,6 +262,8 @@ def process_at_bat_transition(
     game: "GameSession",
     event: str,
     state: Dict[str, Any],
+    *,
+    sacrifice_bunt: bool = False,
 ) -> AtBatResult:
     """
     Procesa el resultado de un swing/pitcheo y actualiza el estado completo del juego.
@@ -256,6 +272,7 @@ def process_at_bat_transition(
         game:   Instancia de GameSession con campos outs, balls, strikes, score_*, inning, etc.
         event:  Evento producido por calculator.py (miembro de ``Event`` o su valor string).
         state:  Diccionario mutable state_data del GameSession.
+        sacrifice_bunt: ``event`` es el out de un toque de sacrificio exitoso.
 
     Returns:
         AtBatResult(at_bat_ended, inning_ended, final_event, description)
@@ -268,6 +285,11 @@ def process_at_bat_transition(
     # Limpiar la flag de cambio de media entrada del turno anterior
     state["just_switched_half"] = False
 
+    # Las carreras son de ESTA jugada: un ponche no pasa por el avance de
+    # corredores y, sin este reinicio, heredaría las de la jugada anterior.
+    state["last_runs_scored"] = 0
+    outs_before = game.outs
+
     # FASE 1: Acumulación de conteo
     _accumulate_count(game, state, event)
 
@@ -276,7 +298,13 @@ def process_at_bat_transition(
 
     # FASE 3: Avance de corredores y anotación de carreras
     if at_bat_ended and final_event != Event.STRIKEOUT:
-        final_event = _advance_runners_and_score(game, final_event, state)
+        final_event = _advance_runners_and_score(
+            game,
+            final_event,
+            state,
+            outs_before=outs_before,
+            sacrifice_bunt=sacrifice_bunt,
+        )
 
     # FASE 4+5: Limpieza del at-bat, rotación del lineup y cambio de media entrada
     if at_bat_ended:

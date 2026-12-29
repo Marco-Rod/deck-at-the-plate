@@ -55,7 +55,7 @@ from app.engine.bullpen import (
     list_user_available_pitchers,
 )
 from app.engine.steal_actions import steal_attempt
-from app.engine.tactical_actions import activate_tactic
+from app.engine.tactical_actions import activate_tactic, steal_rejection
 from app.repositories import (
     get_card_by_id,
     get_game_by_id,
@@ -677,6 +677,9 @@ async def steal_base(
     if current_user_id not in (game.home_user_id, game.away_user_id):
         raise HTTPException(status_code=403, detail="No tienes acceso a esta partida.")
 
+    # Sólo roba el equipo que batea.
+    _require_turn(game, current_user_id, required_role="BATTER")
+
     state = dict(game.state_data or {})
     active_pitcher_id = state.get("active_pitcher")
 
@@ -692,6 +695,7 @@ async def steal_base(
     inning_at_attempt = game.current_inning
     is_top_at_attempt = game.is_top_inning
     outs_at_attempt = game.outs
+    is_real_attempt = steal_rejection(runners_before, payload.target_base) is None
 
     # Lógica de dominio (incluye cambio de media entrada) en el engine
     success, description = steal_attempt(game, state, payload.target_base, pitcher_attrs)
@@ -700,13 +704,10 @@ async def steal_base(
     # un plate appearance: sin plate_appearance_id, runs_scored=0 y el box score
     # lo excluye de at_bats (registry _NON_PA_EVENT_TYPES). Comparte el contador
     # global de secuencia con los PAs para mantener la contigüedad del stream.
-    # Sólo es un intento real si hay corredor, la base es válida y hay pitcher
-    # activo: los demás casos son respuesta del dominio sin jugada.
-    if (
-        runner_id
-        and active_pitcher_id
-        and payload.target_base in ("2b", "3b")
-    ):
+    # Sólo es un intento real si hay corredor, la base de destino es válida y
+    # está libre, y hay pitcher activo: los demás casos son respuesta del
+    # dominio sin jugada.
+    if is_real_attempt and active_pitcher_id:
         event_sequence = state.get("event_sequence", 0) + 1
         state["event_sequence"] = event_sequence
         record_game_event(
